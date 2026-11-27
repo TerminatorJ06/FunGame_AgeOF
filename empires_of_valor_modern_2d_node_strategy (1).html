@@ -1,0 +1,2986 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f17" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="application-name" content="Empires of Valor" />
+  <title>Empires of Valor — Modern 2D Node Strategy</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Cinzel & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --font-display: 'Cinzel', serif;
+      --font-sans: 'Plus Jakarta Sans', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background-color: #0b0f17;
+      font-family: var(--font-sans);
+      color: #f8fafc;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .font-display {
+      font-family: var(--font-display);
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    .hud-panel {
+      background: rgba(13, 18, 28, 0.86);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.48);
+    }
+
+    @keyframes pulseBorder {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.5); border-color: rgba(251, 191, 36, 0.85); }
+      50% { box-shadow: 0 0 18px 2px rgba(251, 191, 36, 0.35); border-color: rgba(253, 224, 71, 1); }
+    }
+
+    .age-ready-pulse {
+      animation: pulseBorder 1.8s infinite ease-in-out;
+    }
+
+    @keyframes floatCard {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-3px); }
+    }
+
+    .tutorial-card-anim {
+      animation: floatCard 3.2s ease-in-out infinite;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    .safe-top {
+      top: max(0.5rem, env(safe-area-inset-top));
+      left: max(0.5rem, env(safe-area-inset-left));
+      right: max(0.5rem, env(safe-area-inset-right));
+    }
+
+    .safe-bottom {
+      bottom: max(0.5rem, env(safe-area-inset-bottom));
+      left: max(0.5rem, env(safe-area-inset-left));
+      right: max(0.5rem, env(safe-area-inset-right));
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HIGH-DPI 2D VECTOR GAME CANVAS -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- TOP HUD BAR: Mobile-First 2-Tier Layout, Age I->IV & Quick Menu -->
+  <header id="top-hud" class="fixed safe-top z-20 pointer-events-none flex flex-col items-center gap-1.5 sm:gap-2">
+    <div class="w-full max-w-[1360px] hud-panel rounded-2xl px-2.5 py-2 sm:px-3.5 sm:py-2.5 pointer-events-auto flex flex-col gap-1.5 sm:gap-2 relative">
+
+      <!-- Tier 1: Brand/Match Status + Age Upgrade + Primary Controls -->
+      <div class="flex items-center justify-between gap-1.5 sm:gap-2">
+        <!-- Left: Brand, Environment Badge & Win Progress -->
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-amber-400 via-amber-500 to-orange-600 flex items-center justify-center shadow-md border border-amber-200/40 shrink-0">
+            <span class="text-sm sm:text-base">👑</span>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h1 class="font-display text-[11px] sm:text-sm font-extrabold tracking-wider text-amber-400 leading-none truncate">
+                <span class="hidden sm:inline">EMPIRES OF VALOR</span>
+                <span class="sm:hidden">EMPIRES</span>
+              </h1>
+              <span id="hud-env-badge" class="px-1.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold bg-white/10 text-slate-200 border border-white/10 truncate max-w-[125px] sm:max-w-none">Arabia • Novice</span>
+            </div>
+            <div class="flex items-center gap-1.5 sm:gap-2 text-[10px] sm:text-[11px] text-slate-400 mt-1 leading-none">
+              <span>Enemy TC: <strong id="hud-enemy-tc" class="text-rose-400">14</strong></span>
+              <span class="text-slate-600">•</span>
+              <span>Treasury: <strong id="hud-treasury" class="text-amber-300">540</strong>/1200</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Age I -> IV Upgrade, Send Ratio, Guide & Mobile Quick Menu -->
+        <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <!-- Age Progression Button -->
+          <button id="btn-age-up" onclick="advancePlayerAge()" class="flex items-center gap-1.5 px-2 py-1 sm:px-3 sm:py-1.5 rounded-xl bg-gradient-to-r from-amber-500/20 to-slate-900/90 hover:from-amber-500/30 border border-amber-500/40 transition">
+            <div class="text-left leading-tight">
+              <div id="hud-age-title" class="font-display text-[10px] sm:text-sm font-extrabold text-amber-300 whitespace-nowrap">Age I • Dark</div>
+              <div id="hud-age-cost" class="text-[9px] sm:text-[10px] text-slate-300 font-medium whitespace-nowrap">150🌾 100🪵</div>
+            </div>
+            <span id="hud-age-badge" class="px-1.5 py-0.5 sm:px-2 sm:py-1 rounded-lg bg-amber-400 text-slate-950 text-[10px] sm:text-[11px] font-extrabold">⬆️</span>
+          </button>
+
+          <!-- Troop Send Ratio -->
+          <button onclick="toggleSendRatio()" class="px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-200 text-[11px] sm:text-xs font-bold transition whitespace-nowrap" title="Percentage of garrison sent per link">
+            <span class="hidden md:inline">Send </span><span id="send-ratio-label" class="text-amber-300">60%</span>
+          </button>
+
+          <!-- Interactive Tutorial -->
+          <button onclick="startTutorial(true)" class="px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-300 text-[11px] sm:text-xs font-bold transition" title="Step-by-Step Interactive Guide">
+            ❓<span class="hidden sm:inline"> Guide</span>
+          </button>
+
+          <!-- Desktop Inline Utility Controls -->
+          <div class="hidden md:flex items-center gap-1.5">
+            <button id="btn-speed" onclick="toggleGameSpeed()" class="px-2.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-bold transition" title="Toggle Simulation Speed">
+              1x
+            </button>
+            <button id="btn-pause" onclick="togglePause()" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold transition" title="Pause / Resume">
+              ⏸️
+            </button>
+            <button id="btn-sound" onclick="toggleSound()" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold transition" title="Toggle Sound">
+              🔊
+            </button>
+            <button id="btn-fullscreen" onclick="toggleFullscreen()" class="px-2.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-300 text-xs font-bold transition" title="Toggle Fullscreen App Mode">
+              📱 Full
+            </button>
+            <button onclick="openSetupModal()" class="px-2.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-amber-400/30 text-amber-300 text-xs font-bold transition">
+              🗺️ Map
+            </button>
+          </div>
+
+          <!-- Mobile Quick-Menu Toggle -->
+          <button id="btn-mobile-menu" onclick="toggleMobileMenu()" class="md:hidden px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-100 text-xs font-extrabold transition" aria-label="More Controls">
+            •••
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Quick-Menu Drawer -->
+      <div id="mobile-menu-drawer" class="hidden md:hidden grid grid-cols-5 gap-1.5 pt-1.5 border-t border-white/10">
+        <button id="btn-speed-mob" onclick="toggleGameSpeed()" class="py-1.5 rounded-xl bg-white/5 active:bg-white/15 border border-white/10 text-slate-200 text-[11px] font-bold">
+          ⚡ 1x
+        </button>
+        <button id="btn-pause-mob" onclick="togglePause()" class="py-1.5 rounded-xl bg-white/5 active:bg-white/15 border border-white/10 text-slate-200 text-[11px] font-bold">
+          ⏸️ Pause
+        </button>
+        <button id="btn-sound-mob" onclick="toggleSound()" class="py-1.5 rounded-xl bg-white/5 active:bg-white/15 border border-white/10 text-slate-200 text-[11px] font-bold">
+          🔊 Sound
+        </button>
+        <button onclick="toggleFullscreen(); toggleMobileMenu(false);" class="py-1.5 rounded-xl bg-emerald-500/15 active:bg-emerald-500/25 border border-emerald-400/30 text-emerald-300 text-[11px] font-bold">
+          📱 Full
+        </button>
+        <button onclick="toggleMobileMenu(false); openSetupModal();" class="py-1.5 rounded-xl bg-amber-500/15 active:bg-amber-500/25 border border-amber-400/30 text-amber-300 text-[11px] font-bold">
+          🗺️ Map
+        </button>
+      </div>
+
+      <!-- Tier 2: Equal 4-Column Resource Bar -->
+      <div class="grid grid-cols-4 gap-1 sm:gap-2 bg-slate-950/75 p-1 sm:px-2.5 sm:py-1.5 rounded-xl border border-white/10">
+        <!-- Food -->
+        <div class="flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 px-1.5 py-0.5 rounded-lg bg-rose-500/10 border border-rose-500/25" title="Food: Rally Soldiers & Advance Ages">
+          <span class="text-xs sm:text-sm">🌾</span>
+          <div class="leading-none">
+            <div id="res-food" class="text-[11px] sm:text-sm font-extrabold text-rose-100">165</div>
+            <div id="rate-food" class="text-[9px] sm:text-[10px] font-semibold text-emerald-400">+3/s</div>
+          </div>
+        </div>
+        <!-- Wood -->
+        <div class="flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 px-1.5 py-0.5 rounded-lg bg-amber-500/10 border border-amber-500/25" title="Wood: Upgrade Nodes & Construct Buildings">
+          <span class="text-xs sm:text-sm">🪵</span>
+          <div class="leading-none">
+            <div id="res-wood" class="text-[11px] sm:text-sm font-extrabold text-amber-100">165</div>
+            <div id="rate-wood" class="text-[9px] sm:text-[10px] font-semibold text-emerald-400">+3/s</div>
+          </div>
+        </div>
+        <!-- Gold -->
+        <div class="flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 px-1.5 py-0.5 rounded-lg bg-yellow-500/10 border border-yellow-500/25" title="Gold: Elite Troops, Castles, Age III/IV & Wonders">
+          <span class="text-xs sm:text-sm">🪙</span>
+          <div class="leading-none">
+            <div id="res-gold" class="text-[11px] sm:text-sm font-extrabold text-yellow-200">105</div>
+            <div id="rate-gold" class="text-[9px] sm:text-[10px] font-semibold text-emerald-400">+2/s</div>
+          </div>
+        </div>
+        <!-- Rock -->
+        <div class="flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 px-1.5 py-0.5 rounded-lg bg-slate-500/15 border border-slate-400/25" title="Rock: Watch Towers, Castles, Defend Shields & Wonders">
+          <span class="text-xs sm:text-sm">🪨</span>
+          <div class="leading-none">
+            <div id="res-rock" class="text-[11px] sm:text-sm font-extrabold text-slate-200">105</div>
+            <div id="rate-rock" class="text-[9px] sm:text-[10px] font-semibold text-emerald-400">+2/s</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Wonder Victory Countdown Pill -->
+    <div id="wonder-banner" class="hidden hud-panel px-3.5 py-1 rounded-full border-amber-400 text-amber-300 text-[11px] sm:text-xs font-extrabold tracking-wide pointer-events-auto animate-bounce">
+      🕌 WONDER VICTORY COUNTDOWN: 30s
+    </div>
+
+    <!-- STEP-BY-STEP INTERACTIVE TUTORIAL CARD -->
+    <div id="tutorial-card" class="hidden w-full max-w-[540px] hud-panel tutorial-card-anim rounded-2xl p-2.5 sm:p-4 border border-amber-400/45 pointer-events-auto shadow-2xl">
+      <div class="flex items-center justify-between gap-2 mb-1">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span id="tut-step-badge" class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] sm:text-[10px] font-black tracking-wider uppercase shrink-0">
+            Step 1 / 6
+          </span>
+          <h3 id="tut-title" class="font-display text-[11px] sm:text-sm font-extrabold text-amber-300 truncate">
+            Connect &amp; Capture Nodes
+          </h3>
+        </div>
+        <button onclick="endTutorial()" class="text-[10px] sm:text-[11px] font-semibold text-slate-400 hover:text-white px-2 py-0.5 rounded-lg hover:bg-white/10 transition shrink-0">
+          Skip ✕
+        </button>
+      </div>
+      <p id="tut-body" class="text-[11px] sm:text-xs text-slate-200 leading-snug sm:leading-relaxed">
+        Drag a dotted line from your blue Town Center to a connected neutral node (or tap your node, then tap its neighbor) to send troops!
+      </p>
+      <div class="flex items-center justify-between gap-2 mt-2 pt-2 border-t border-white/10">
+        <div id="tut-dots" class="flex items-center gap-1.5"></div>
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <button id="tut-prev-btn" onclick="prevTutorialStep()" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] sm:text-[11px] font-bold text-slate-300 transition">
+            ← Back
+          </button>
+          <button id="tut-next-btn" onclick="nextTutorialStep()" class="px-3 py-1 rounded-lg bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 text-[10px] sm:text-[11px] font-extrabold shadow transition">
+            Next →
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- BOTTOM CONTEXTUAL NODE ACTION BAR -->
+  <footer id="bottom-hud" class="fixed safe-bottom z-20 pointer-events-none flex flex-col items-center">
+    <div class="w-full max-w-[980px] hud-panel rounded-2xl p-2.5 sm:p-3 pointer-events-auto transition-all">
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-2.5">
+
+        <!-- Selected Node Details -->
+        <div class="flex items-center gap-2.5 w-full sm:w-auto min-w-0">
+          <div id="dock-icon" class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-sky-500/20 border-2 border-sky-400 flex items-center justify-center text-lg sm:text-xl shadow-inner shrink-0">
+            🏛️
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <h2 id="dock-title" class="font-display text-xs sm:text-sm font-extrabold text-white truncate">Your Town Center</h2>
+              <span id="dock-stats" class="px-1.5 py-0.5 rounded-md bg-white/10 text-amber-300 text-[9px] sm:text-[10px] font-bold whitespace-nowrap">Lv.1 • Garrison 30</span>
+            </div>
+            <p id="dock-desc" class="text-[10px] sm:text-[11px] text-slate-300 mt-0.5 truncate">Drag a dotted line to any connected node (or tap ➡️ tap) to dispatch troops.</p>
+          </div>
+        </div>
+
+        <!-- Contextual Tactical & Economic Actions -->
+        <div id="dock-actions" class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar w-full sm:w-auto justify-start sm:justify-end"></div>
+
+      </div>
+    </div>
+  </footer>
+
+  <!-- MODAL 1: ENVIRONMENT & STRATEGY SETUP -->
+  <div id="modal-setup" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-slate-900/95 border border-white/15 rounded-3xl max-w-xl w-full max-h-[92dvh] overflow-y-auto p-4 sm:p-6 shadow-2xl">
+      <div class="text-center mb-4 sm:mb-5">
+        <span class="inline-block px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/30 text-amber-300 text-[9px] sm:text-[10px] font-bold tracking-widest uppercase mb-1.5">
+          Age of Empires II Inspired • Node Strategy
+        </span>
+        <h2 class="font-display text-xl sm:text-3xl font-black text-white">EMPIRES OF VALOR</h2>
+        <p class="text-[11px] sm:text-sm text-slate-400 mt-1">Connect tactical nodes with dotted lines. Harvest Food, Wood, Gold &amp; Rock, advance from Age I to IV, and conquer!</p>
+      </div>
+
+      <!-- Environment Selector -->
+      <div class="mb-5">
+        <label class="block font-display text-xs font-bold uppercase tracking-wider text-amber-300 mb-2">1. Select Battlefield Environment</label>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button type="button" onclick="selectSetupEnv('arabia')" data-env="arabia" class="env-btn text-left p-3 rounded-2xl border-2 border-amber-400 bg-amber-500/10 transition">
+            <div class="font-bold text-sm text-amber-300">🏜️ Arabia Oasis</div>
+            <p class="text-[11px] text-slate-400 mt-0.5">Sunlit desert dunes &amp; open cross-routes built for fast flanking maneuvers.</p>
+          </button>
+
+          <button type="button" onclick="selectSetupEnv('blackforest')" data-env="blackforest" class="env-btn text-left p-3 rounded-2xl border border-white/10 bg-white/5 hover:border-white/25 transition">
+            <div class="font-bold text-sm text-emerald-300">🌲 Black Forest</div>
+            <p class="text-[11px] text-slate-400 mt-0.5">Deep timberlands &amp; narrow chokepoints ideal for Watch Towers &amp; Castles.</p>
+          </button>
+
+          <button type="button" onclick="selectSetupEnv('goldrush')" data-env="goldrush" class="env-btn text-left p-3 rounded-2xl border border-white/10 bg-white/5 hover:border-white/25 transition">
+            <div class="font-bold text-sm text-yellow-300">⛰️ Gold Rush Highlands</div>
+            <p class="text-[11px] text-slate-400 mt-0.5">Rich central Gold &amp; Rock veins—seize the center to rush Age IV!</p>
+          </button>
+
+          <button type="button" onclick="selectSetupEnv('archipelago')" data-env="archipelago" class="env-btn text-left p-3 rounded-2xl border border-white/10 bg-white/5 hover:border-white/25 transition">
+            <div class="font-bold text-sm text-sky-300">🏝️ Archipelago Islands</div>
+            <p class="text-[11px] text-slate-400 mt-0.5">Tropical island nodes linked by dotted sea bridges over ocean waves.</p>
+          </button>
+        </div>
+      </div>
+
+      <!-- Enemy Commander AI -->
+      <div class="mb-5">
+        <label class="block font-display text-xs font-bold uppercase tracking-wider text-amber-300 mb-2">2. Enemy Commander Style</label>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <button type="button" onclick="selectSetupDiff('veryeasy')" data-diff="veryeasy" class="diff-btn p-2.5 rounded-xl border-2 border-amber-400 bg-amber-500/10 text-center transition">
+            <div class="text-xs font-bold text-sky-300">🕊️ Novice</div>
+            <div class="text-[10px] text-slate-400">Very Easy</div>
+          </button>
+          <button type="button" onclick="selectSetupDiff('easy')" data-diff="easy" class="diff-btn p-2.5 rounded-xl border border-white/10 bg-white/5 text-center transition">
+            <div class="text-xs font-bold text-emerald-300">🌱 Settler</div>
+            <div class="text-[10px] text-slate-400">Easy</div>
+          </button>
+          <button type="button" onclick="selectSetupDiff('normal')" data-diff="normal" class="diff-btn p-2.5 rounded-xl border border-white/10 bg-white/5 text-center transition">
+            <div class="text-xs font-bold text-amber-300">⚔️ Tactician</div>
+            <div class="text-[10px] text-slate-400">Normal</div>
+          </button>
+          <button type="button" onclick="selectSetupDiff('hard')" data-diff="hard" class="diff-btn p-2.5 rounded-xl border border-white/10 bg-white/5 text-center transition">
+            <div class="text-xs font-bold text-rose-300">👑 Warlord</div>
+            <div class="text-[10px] text-slate-400">Hard</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Interactive Tutorial Toggle -->
+      <label class="flex items-center justify-between gap-3 p-3 mb-5 rounded-2xl bg-sky-500/10 border border-sky-400/25 cursor-pointer hover:bg-sky-500/15 transition">
+        <div class="flex items-center gap-2.5">
+          <span class="text-lg">🧭</span>
+          <div>
+            <div class="text-xs font-bold text-sky-200">Interactive Step-by-Step Tutorial</div>
+            <div class="text-[11px] text-slate-400">Guided hands-on walkthrough of nodes, relics, ages &amp; tactics</div>
+          </div>
+        </div>
+        <input id="setup-tutorial-check" type="checkbox" checked class="w-4 h-4 accent-amber-400 rounded cursor-pointer" />
+      </label>
+
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <button onclick="startNewMatch()" class="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-display font-black text-base tracking-wide shadow-xl transition transform active:scale-[0.99]">
+          PLAY MATCH ⚔️
+        </button>
+        <button type="button" onclick="openAndroidModal()" class="px-4 py-3.5 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-300 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition">
+          <span>📲</span>
+          <span>Get Android App</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 1B: ANDROID MOBILE APP INSTALLER & APK GUIDE -->
+  <div id="modal-android" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-slate-900 border border-emerald-400/40 rounded-3xl max-w-md w-full max-h-[92dvh] overflow-y-auto p-4 sm:p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-xl">🤖</div>
+          <div>
+            <h3 class="font-display text-base sm:text-lg font-black text-white">Play on Android Phone</h3>
+            <p class="text-[11px] text-emerald-300 font-semibold">Touch-Optimized • Portrait &amp; Landscape • Haptics</p>
+          </div>
+        </div>
+        <button onclick="closeAndroidModal()" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white text-xs font-bold">✕</button>
+      </div>
+
+      <div class="space-y-3 text-xs text-slate-300 mb-5">
+        <div class="p-3 rounded-2xl bg-slate-950/80 border border-white/10">
+          <div class="font-bold text-amber-300 mb-1">⚡ Method 1: Instant Home-Screen App (No PC Needed)</div>
+          <ol class="list-decimal list-inside space-y-1 text-[11px] text-slate-300">
+            <li>Open this game page in <strong>Google Chrome</strong> on your Android phone.</li>
+            <li>Tap the <strong>⋮ (Three Dots)</strong> menu at the top-right of Chrome.</li>
+            <li>Tap <strong>"Add to Home screen"</strong> or <strong>"Install app"</strong>.</li>
+            <li>Launch <strong>Empires of Valor</strong> from your app drawer in full-screen!</li>
+          </ol>
+        </div>
+
+        <div class="p-3 rounded-2xl bg-slate-950/80 border border-white/10">
+          <div class="font-bold text-sky-300 mb-1">📦 Method 2: Standalone Android .APK File</div>
+          <p class="text-[11px] text-slate-400 leading-relaxed">
+            Want a shareable <code class="text-slate-200">.apk</code> file? Download this single <code class="text-slate-200">index.html</code> file and wrap it in 1 click using <strong>Capacitor</strong> (<code class="text-slate-200">npx cap add android</code>) or <strong>PWABuilder</strong>.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex gap-2">
+        <button id="btn-pwa-install" onclick="triggerPwaInstall()" class="hidden flex-1 py-3 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-xs tracking-wide shadow-lg transition">
+          📲 INSTALL APP NOW
+        </button>
+        <button onclick="closeAndroidModal(); toggleFullscreen();" class="flex-1 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-display font-black text-xs tracking-wide shadow-lg transition">
+          PLAY FULLSCREEN NOW ⚔️
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: VICTORY / DEFEAT SUMMARY -->
+  <div id="modal-gameover" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-slate-900 border border-amber-400/50 rounded-3xl max-w-md w-full max-h-[92dvh] overflow-y-auto p-5 sm:p-6 text-center shadow-2xl">
+      <div id="go-icon" class="text-5xl mb-3">👑</div>
+      <h2 id="go-title" class="font-display text-3xl font-black text-amber-400">VICTORY!</h2>
+      <p id="go-subtitle" class="text-sm text-slate-300 mt-2 mb-5">You conquered the enemy Town Center!</p>
+      <div class="bg-slate-950/90 rounded-2xl p-3.5 border border-white/10 grid grid-cols-2 gap-2 text-xs mb-5">
+        <div>
+          <span class="text-slate-500 block">Final Era</span>
+          <strong id="go-age" class="text-amber-300">Age IV • Imperial</strong>
+        </div>
+        <div>
+          <span class="text-slate-500 block">Match Duration</span>
+          <strong id="go-time" class="text-sky-300">1m 45s</strong>
+        </div>
+      </div>
+      <button onclick="document.getElementById('modal-gameover').classList.add('hidden'); openSetupModal();" class="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-display font-black text-base shadow-lg">
+        NEW BATTLEFIELD 🗺️
+      </button>
+    </div>
+  </div>
+
+  <!-- JAVASCRIPT: MODERN 2D HIGH-DPI NODE STRATEGY ENGINE -->
+  <script>
+    /* =========================================================================
+       1. WEB AUDIO SYNTHESIZER (Tactile UI & Battle Sound Effects)
+       ========================================================================= */
+    const Sound = (() => {
+      let ctx = null;
+      let muted = false;
+
+      function getAC() {
+        if (muted) return null;
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) ctx = new AudioCtx();
+        }
+        if (ctx && ctx.state === 'suspended') ctx.resume();
+        return ctx;
+      }
+
+      function play(freq, type, dur, vol = 0.08, endFreq = null) {
+        const ac = getAC();
+        if (!ac) return;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ac.currentTime);
+        if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, ac.currentTime + dur);
+        gain.gain.setValueAtTime(vol, ac.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start();
+        osc.stop(ac.currentTime + dur);
+      }
+
+      return {
+        toggle() { muted = !muted; return !muted; },
+        select() { play(560, 'sine', 0.06, 0.07, 740); },
+        hover()  { play(440, 'sine', 0.03, 0.025, 520); },
+        march()  {
+          play(240, 'triangle', 0.08, 0.08, 340);
+          setTimeout(() => play(340, 'triangle', 0.1, 0.07, 460), 60);
+        },
+        clash()  { play(145, 'sawtooth', 0.11, 0.08, 65); },
+        capture(){
+          play(440, 'triangle', 0.11, 0.1);
+          setTimeout(() => play(659.25, 'triangle', 0.18, 0.11), 85);
+        },
+        build()  {
+          play(210, 'triangle', 0.08, 0.08, 150);
+          setTimeout(() => play(330, 'triangle', 0.14, 0.09), 80);
+        },
+        arrow()  { play(820, 'sine', 0.09, 0.05, 290); },
+        trade()  { play(587.33, 'sine', 0.08, 0.07, 880); },
+        ageUp()  {
+          [440, 554.37, 659.25, 880].forEach((f, i) => {
+            setTimeout(() => play(f, 'triangle', 0.26, 0.11), i * 90);
+          });
+        },
+        win()    {
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+            setTimeout(() => play(f, 'triangle', 0.34, 0.13), i * 110);
+          });
+        },
+        lose()   {
+          [392, 349.23, 311.13, 261.63].forEach((f, i) => {
+            setTimeout(() => play(f, 'sawtooth', 0.32, 0.09), i * 130);
+          });
+        }
+      };
+    })();
+
+    function toggleSound() {
+      const active = Sound.toggle();
+      const label = active ? '🔊' : '🔇';
+      const deskBtn = document.getElementById('btn-sound');
+      const mobBtn = document.getElementById('btn-sound-mob');
+      if (deskBtn) deskBtn.textContent = label;
+      if (mobBtn) mobBtn.textContent = `${label} Sound`;
+    }
+
+    function toggleMobileMenu(forceState) {
+      const drawer = document.getElementById('mobile-menu-drawer');
+      if (!drawer) return;
+      if (typeof forceState === 'boolean') {
+        drawer.classList.toggle('hidden', !forceState);
+      } else {
+        drawer.classList.toggle('hidden');
+      }
+      resizeCanvas();
+    }
+
+    function haptic(pattern) {
+      try {
+        if (navigator && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(pattern);
+        }
+      } catch (_) {}
+    }
+
+    /* =========================================================================
+       1B. ANDROID PWA MANIFEST, FULLSCREEN & INSTALL PROMPT
+       ========================================================================= */
+    let deferredInstallPrompt = null;
+
+    (function initAndroidPwaSupport() {
+      try {
+        const svgIcon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#0b0f17"/><circle cx="256" cy="256" r="190" fill="none" stroke="#38bdf8" stroke-width="18" stroke-dasharray="28 18"/><circle cx="256" cy="256" r="135" fill="#164e78" stroke="#facc15" stroke-width="12"/><text x="256" y="295" font-size="165" text-anchor="middle">👑</text></svg>';
+        const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+        const manifest = {
+          name: 'Empires of Valor — Node Strategy',
+          short_name: 'Empires of Valor',
+          description: 'Age of Empires II inspired modern 2D node-connecting strategy game.',
+          start_url: '.',
+          display: 'standalone',
+          orientation: 'any',
+          background_color: '#0b0f17',
+          theme_color: '#0b0f17',
+          icons: [
+            { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+            { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+          ]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = URL.createObjectURL(blob);
+        document.head.appendChild(link);
+      } catch (_) {}
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        const btn = document.getElementById('btn-pwa-install');
+        if (btn) btn.classList.remove('hidden');
+      });
+    })();
+
+    function openAndroidModal() {
+      Sound.select();
+      document.getElementById('modal-android').classList.remove('hidden');
+    }
+
+    function closeAndroidModal() {
+      Sound.select();
+      document.getElementById('modal-android').classList.add('hidden');
+    }
+
+    async function triggerPwaInstall() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      document.getElementById('btn-pwa-install').classList.add('hidden');
+      closeAndroidModal();
+    }
+
+    function toggleFullscreen() {
+      Sound.select();
+      const docEl = document.documentElement;
+      if (!document.fullscreenElement) {
+        if (docEl.requestFullscreen) {
+          docEl.requestFullscreen().catch(() => {});
+        }
+      } else if (document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    /* =========================================================================
+       2. CORE CONFIGURATION: AGES I -> IV, NODE TYPES & 2D ENVIRONMENTS
+       ========================================================================= */
+    const AGES = {
+      1: {
+        name: 'Dark Age',
+        roman: 'I',
+        icon: '🏛️',
+        atkMult: 1.0,
+        defMult: 1.0,
+        speedMult: 1.0,
+        prodMult: 1.0,
+        cost: null,
+        costLabel: ''
+      },
+      2: {
+        name: 'Feudal Age',
+        roman: 'II',
+        icon: '🧱',
+        atkMult: 1.18,
+        defMult: 1.15,
+        speedMult: 1.08,
+        prodMult: 1.16,
+        cost: { food: 150, wood: 100, gold: 0, rock: 0 },
+        costLabel: '150🌾 100🪵'
+      },
+      3: {
+        name: 'Castle Age',
+        roman: 'III',
+        icon: '🏰',
+        atkMult: 1.38,
+        defMult: 1.35,
+        speedMult: 1.16,
+        prodMult: 1.34,
+        cost: { food: 260, wood: 180, gold: 130, rock: 80 },
+        costLabel: '260🌾 180🪵 130🪙 80🪨'
+      },
+      4: {
+        name: 'Imperial Age',
+        roman: 'IV',
+        icon: '👑',
+        atkMult: 1.65,
+        defMult: 1.60,
+        speedMult: 1.25,
+        prodMult: 1.55,
+        cost: { food: 400, wood: 280, gold: 260, rock: 180 },
+        costLabel: '400🌾 280🪵 260🪙 180🪨'
+      }
+    };
+
+    const NODE_TYPES = {
+      towncenter: {
+        name: 'Town Center',
+        icon: '🏛️',
+        radius: 34,
+        maxCap: 90,
+        genTroops: 1.35,
+        res: { food: 3.0, wood: 3.0, gold: 1.5, rock: 1.5 },
+        desc: 'Heart of your empire. Trains garrison, generates all 4 resources, and hosts the Market.'
+      },
+      farm: {
+        name: 'Mill & Farm',
+        icon: '🌾',
+        radius: 26,
+        maxCap: 55,
+        genTroops: 0.9,
+        res: { food: 5.5, wood: 0, gold: 0, rock: 0 },
+        desc: 'Fertile croplands generating +5.5 Food/s to rally troops and advance Ages.'
+      },
+      lumber: {
+        name: 'Lumber Camp',
+        icon: '🪵',
+        radius: 26,
+        maxCap: 55,
+        genTroops: 0.9,
+        res: { food: 0, wood: 5.5, gold: 0, rock: 0 },
+        desc: 'Timber outpost harvesting +5.5 Wood/s for node upgrades and defenses.'
+      },
+      goldmine: {
+        name: 'Gold Mine',
+        icon: '🪙',
+        radius: 26,
+        maxCap: 50,
+        genTroops: 0.7,
+        res: { food: 0, wood: 0, gold: 4.5, rock: 0 },
+        desc: 'Rich mineral vein yielding +4.5 Gold/s for Castle/Imperial Ages and Castles.'
+      },
+      quarry: {
+        name: 'Stone Quarry',
+        icon: '🪨',
+        radius: 26,
+        maxCap: 50,
+        genTroops: 0.7,
+        res: { food: 0, wood: 0, gold: 0, rock: 4.5 },
+        desc: 'Granite quarry producing +4.5 Rock/s for Watch Towers, Castles, and Defend Shields.'
+      },
+      tower: {
+        name: 'Watch Tower',
+        icon: '🗼',
+        radius: 28,
+        maxCap: 60,
+        genTroops: 0.65,
+        range: 205,
+        fireRate: 1.15,
+        dmg: 2.2,
+        res: { food: 0, wood: 0, gold: 1.0, rock: 1.0 },
+        desc: 'Defensive outpost that automatically fires arrows at nearby enemy squads.'
+      },
+      castle: {
+        name: 'Royal Castle',
+        icon: '🏰',
+        radius: 32,
+        maxCap: 85,
+        genTroops: 1.25,
+        range: 250,
+        fireRate: 0.85,
+        dmg: 3.8,
+        res: { food: 1.0, wood: 1.0, gold: 2.5, rock: 2.5 },
+        desc: 'Heavily fortified stronghold firing rapid heavy volleys and training elite guards.'
+      },
+      wonder: {
+        name: 'Imperial Wonder',
+        icon: '🕌',
+        radius: 36,
+        maxCap: 100,
+        genTroops: 1.5,
+        res: { food: 2.0, wood: 2.0, gold: 6.0, rock: 4.0 },
+        desc: 'Monument of civilization! Hold your Wonder for 30 seconds to achieve Wonder Victory.'
+      }
+    };
+
+    const ENVIRONMENTS = {
+      arabia: {
+        name: 'Arabia Oasis',
+        bgTop: '#16110c',
+        bgBot: '#0c0f16',
+        accent: '#fbbf24',
+        isWater: false
+      },
+      blackforest: {
+        name: 'Black Forest',
+        bgTop: '#0b1813',
+        bgBot: '#090e15',
+        accent: '#34d399',
+        isWater: false
+      },
+      goldrush: {
+        name: 'Gold Rush Highlands',
+        bgTop: '#18140d',
+        bgBot: '#0b0e16',
+        accent: '#facc15',
+        isWater: false
+      },
+      archipelago: {
+        name: 'Archipelago Islands',
+        bgTop: '#091926',
+        bgBot: '#08101c',
+        accent: '#38bdf8',
+        isWater: true
+      }
+    };
+
+    const DIFFICULTIES = {
+      veryeasy: {
+        label: 'Novice',
+        startRes: { food: 165, wood: 165, gold: 105, rock: 105 },
+        playerStartTroops: 30,
+        enemyStartTroops: 14,
+        neutralMult: 0.55,
+        aiInterval: 6.2,
+        aiMaxAge: 2,
+        aiAvoidPlayerTC: true,
+        aiProdMult: 0.72
+      },
+      easy: {
+        label: 'Settler',
+        startRes: { food: 130, wood: 130, gold: 75, rock: 75 },
+        playerStartTroops: 24,
+        enemyStartTroops: 18,
+        neutralMult: 0.80,
+        aiInterval: 4.4,
+        aiMaxAge: 3,
+        aiAvoidPlayerTC: false,
+        aiProdMult: 0.88
+      },
+      normal: {
+        label: 'Tactician',
+        startRes: { food: 110, wood: 110, gold: 60, rock: 60 },
+        playerStartTroops: 22,
+        enemyStartTroops: 22,
+        neutralMult: 1.0,
+        aiInterval: 3.1,
+        aiMaxAge: 4,
+        aiAvoidPlayerTC: false,
+        aiProdMult: 1.0
+      },
+      hard: {
+        label: 'Warlord',
+        startRes: { food: 100, wood: 100, gold: 55, rock: 55 },
+        playerStartTroops: 20,
+        enemyStartTroops: 28,
+        neutralMult: 1.15,
+        aiInterval: 2.1,
+        aiMaxAge: 4,
+        aiAvoidPlayerTC: false,
+        aiProdMult: 1.22
+      }
+    };
+
+    /* =========================================================================
+       3. GAME STATE & SETUP PREFERENCES
+       ========================================================================= */
+    let setupEnv = 'arabia';
+    let setupDiff = 'veryeasy';
+    let game = null;
+    let lastFrameTime = performance.now();
+    let totalTimeSec = 0;
+
+    function selectSetupEnv(envKey) {
+      setupEnv = envKey;
+      Sound.select();
+      document.querySelectorAll('.env-btn').forEach(btn => {
+        const active = btn.dataset.env === envKey;
+        btn.classList.toggle('border-2', active);
+        btn.classList.toggle('border-amber-400', active);
+        btn.classList.toggle('bg-amber-500/10', active);
+        btn.classList.toggle('border', !active);
+        btn.classList.toggle('border-white/10', !active);
+        btn.classList.toggle('bg-white/5', !active);
+      });
+    }
+
+    function selectSetupDiff(diffKey) {
+      setupDiff = diffKey;
+      Sound.select();
+      document.querySelectorAll('.diff-btn').forEach(btn => {
+        const active = btn.dataset.diff === diffKey;
+        btn.classList.toggle('border-2', active);
+        btn.classList.toggle('border-amber-400', active);
+        btn.classList.toggle('bg-amber-500/10', active);
+        btn.classList.toggle('border', !active);
+        btn.classList.toggle('border-white/10', !active);
+        btn.classList.toggle('bg-white/5', !active);
+      });
+    }
+
+    function openSetupModal() {
+      Sound.select();
+      document.getElementById('modal-setup').classList.remove('hidden');
+    }
+
+    /* =========================================================================
+       4. CANVAS RESIZING & VIEWPORT (PORTRAIT + LANDSCAPE ADAPTIVE)
+       ========================================================================= */
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+
+    const view = {
+      w: window.innerWidth,
+      h: window.innerHeight,
+      dpr: Math.min(window.devicePixelRatio || 1, 2),
+      isPortrait: window.innerHeight > window.innerWidth * 1.12,
+      scale: 1,
+      cx: window.innerWidth * 0.5,
+      cy: window.innerHeight * 0.5
+    };
+
+    function resizeCanvas() {
+      view.w = window.innerWidth;
+      view.h = window.innerHeight;
+      view.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      view.isPortrait = view.h > view.w * 1.1;
+
+      canvas.width = Math.floor(view.w * view.dpr);
+      canvas.height = Math.floor(view.h * view.dpr);
+
+      const topEl = document.getElementById('top-hud');
+      const botEl = document.getElementById('bottom-hud');
+      const topRect = topEl ? topEl.getBoundingClientRect() : null;
+      const botRect = botEl ? botEl.getBoundingClientRect() : null;
+
+      const topSafe = (topRect && topRect.bottom > 0) ? (topRect.bottom + 8) : (view.w < 640 ? 116 : 96);
+      const botSafe = (botRect && botRect.height > 0) ? (view.h - botRect.top + 8) : (view.w < 640 ? 118 : 98);
+
+      const availW = Math.max(240, view.w - 24);
+      const availH = Math.max(190, view.h - topSafe - botSafe);
+
+      if (view.isPortrait) {
+        view.scale = Math.min(availW / 520, availH / 980);
+      } else {
+        view.scale = Math.min(availW / 1060, availH / 520);
+      }
+      view.cx = view.w * 0.5;
+      view.cy = topSafe + availH * 0.5;
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 120));
+
+    function disp(wx, wy) {
+      return view.isPortrait ? { x: -wy, y: -wx } : { x: wx, y: wy };
+    }
+
+    function worldToScreen(wx, wy) {
+      const d = disp(wx, wy);
+      return {
+        x: view.cx + d.x * view.scale,
+        y: view.cy + d.y * view.scale
+      };
+    }
+
+    function screenToWorld(sx, sy) {
+      const dx = (sx - view.cx) / view.scale;
+      const dy = (sy - view.cy) / view.scale;
+      return view.isPortrait ? { x: -dy, y: -dx } : { x: dx, y: dy };
+    }
+
+    function getNodeVisualRadius(n) {
+      const baseR = NODE_TYPES[n.type].radius;
+      const mobileBoost = view.isPortrait ? 1.18 : 1.0;
+      return Math.max(22, baseR * mobileBoost * Math.max(0.76, view.scale));
+    }
+
+    /* =========================================================================
+       5. CURVED NETWORK HELPERS (BEZIER DOTTED ROUTES)
+       ========================================================================= */
+    function getEdgeControlPoint(a, b) {
+      const mx = (a.x + b.x) * 0.5;
+      const my = (a.y + b.y) * 0.5;
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len;
+      const ny = dx / len;
+      const sign = ((a.id * 7 + b.id * 13) % 2 === 0) ? 1 : -1;
+      const curve = Math.min(28, len * 0.11) * sign;
+      return { x: mx + nx * curve, y: my + ny * curve };
+    }
+
+    function evalQuadBezier(p0, p1, p2, t) {
+      const inv = 1 - t;
+      return {
+        x: inv * inv * p0.x + 2 * inv * t * p1.x + t * t * p2.x,
+        y: inv * inv * p0.y + 2 * inv * t * p1.y + t * t * p2.y
+      };
+    }
+
+    function evalQuadTangent(p0, p1, p2, t) {
+      const tx = 2 * (1 - t) * (p1.x - p0.x) + 2 * t * (p2.x - p1.x);
+      const ty = 2 * (1 - t) * (p1.y - p0.y) + 2 * t * (p2.y - p1.y);
+      return Math.atan2(ty, tx);
+    }
+
+    /* =========================================================================
+       6. NODE NETWORK GENERATOR FOR ALL 4 ENVIRONMENTS
+       ========================================================================= */
+    function generateNodeNetwork(envKey, diffCfg) {
+      const nodes = [];
+      const edges = [];
+
+      const addNode = (type, owner, x, y, troops, hasRelic = false) => {
+        const id = nodes.length;
+        const scaledTroops = owner === 'neutral'
+          ? Math.max(4, Math.round(troops * diffCfg.neutralMult))
+          : troops;
+        nodes.push({
+          id,
+          type,
+          owner,
+          x,
+          y,
+          troops: scaledTroops,
+          level: 1,
+          shieldTime: 0,
+          fireCooldown: 0,
+          scale: 1,
+          scaleVel: 0,
+          capturePulse: 0,
+          hasRelic
+        });
+        return id;
+      };
+
+      const link = (a, b) => {
+        if (!edges.some(e => (e[0] === a && e[1] === b) || (e[0] === b && e[1] === a))) {
+          edges.push([a, b]);
+        }
+      };
+
+      const pStart = diffCfg.playerStartTroops;
+      const eStart = diffCfg.enemyStartTroops;
+
+      if (envKey === 'arabia') {
+        const pTC = addNode('towncenter', 'player', -420, 0, pStart);
+        const pFarm = addNode('farm', 'player', -290, -135, 12);
+        const pLumber = addNode('lumber', 'player', -290, 135, 12);
+
+        const nGoldN = addNode('goldmine', 'neutral', -85, -185, 10);
+        const nRockS = addNode('quarry', 'neutral', -85, 185, 10);
+        const nTowerMid = addNode('tower', 'neutral', 0, 0, 12, true);
+        const nGoldS = addNode('goldmine', 'neutral', 85, 185, 10);
+        const nRockN = addNode('quarry', 'neutral', 85, -185, 10);
+
+        const eFarm = addNode('farm', 'enemy', 290, -135, 11);
+        const eLumber = addNode('lumber', 'enemy', 290, 135, 11);
+        const eTC = addNode('towncenter', 'enemy', 420, 0, eStart);
+
+        link(pTC, pFarm); link(pTC, pLumber); link(pFarm, pLumber);
+        link(pFarm, nGoldN); link(pLumber, nRockS);
+        link(pFarm, nTowerMid); link(pLumber, nTowerMid);
+        link(nGoldN, nTowerMid); link(nRockS, nTowerMid);
+        link(nGoldN, nRockN); link(nRockS, nGoldS);
+        link(nTowerMid, nRockN); link(nTowerMid, nGoldS);
+        link(nTowerMid, eFarm); link(nTowerMid, eLumber);
+        link(nRockN, eFarm); link(nGoldS, eLumber);
+        link(eFarm, eLumber); link(eFarm, eTC); link(eLumber, eTC);
+
+      } else if (envKey === 'blackforest') {
+        const pTC = addNode('towncenter', 'player', -430, 0, pStart);
+        const pLumber = addNode('lumber', 'player', -280, -140, 12);
+        const pFarm = addNode('farm', 'player', -280, 140, 12);
+
+        const nChokeN = addNode('tower', 'neutral', -115, -155, 11);
+        const nChokeS = addNode('tower', 'neutral', -115, 155, 11);
+        const nGrove = addNode('lumber', 'neutral', 0, 0, 10, true);
+        const nGold = addNode('goldmine', 'neutral', 115, -155, 12);
+        const nQuarry = addNode('quarry', 'neutral', 115, 155, 12);
+
+        const eLumber = addNode('lumber', 'enemy', 280, -140, 11);
+        const eFarm = addNode('farm', 'enemy', 280, 140, 11);
+        const eTC = addNode('towncenter', 'enemy', 430, 0, eStart);
+
+        link(pTC, pLumber); link(pTC, pFarm);
+        link(pLumber, nChokeN); link(pFarm, nChokeS);
+        link(nChokeN, nGrove); link(nChokeS, nGrove);
+        link(nGrove, nGold); link(nGrove, nQuarry);
+        link(nChokeN, nGold); link(nChokeS, nQuarry);
+        link(nGold, eLumber); link(nQuarry, eFarm);
+        link(eLumber, eTC); link(eFarm, eTC);
+
+      } else if (envKey === 'goldrush') {
+        const pTC = addNode('towncenter', 'player', -425, 0, pStart);
+        const pFarm = addNode('farm', 'player', -285, -145, 12);
+        const pLumber = addNode('lumber', 'player', -285, 145, 12);
+
+        const nGoldCore = addNode('goldmine', 'neutral', 0, -90, 11, true);
+        const nRockCore = addNode('quarry', 'neutral', 0, 90, 11);
+        const nGoldW = addNode('goldmine', 'neutral', -140, 0, 9);
+        const nGoldE = addNode('goldmine', 'neutral', 140, 0, 9);
+
+        const eFarm = addNode('farm', 'enemy', 285, -145, 11);
+        const eLumber = addNode('lumber', 'enemy', 285, 145, 11);
+        const eTC = addNode('towncenter', 'enemy', 425, 0, eStart);
+
+        link(pTC, pFarm); link(pTC, pLumber); link(pTC, nGoldW);
+        link(pFarm, nGoldW); link(pLumber, nGoldW);
+        link(pFarm, nGoldCore); link(pLumber, nRockCore);
+        link(nGoldW, nGoldCore); link(nGoldW, nRockCore);
+        link(nGoldCore, nRockCore);
+        link(nGoldCore, nGoldE); link(nRockCore, nGoldE);
+        link(nGoldCore, eFarm); link(nRockCore, eLumber);
+        link(nGoldE, eFarm); link(nGoldE, eLumber); link(nGoldE, eTC);
+        link(eFarm, eTC); link(eLumber, eTC);
+
+      } else {
+        // Archipelago Islands
+        const pTC = addNode('towncenter', 'player', -425, -45, pStart);
+        const pLumber = addNode('lumber', 'player', -315, 130, 12);
+
+        const islNW = addNode('farm', 'neutral', -150, -165, 9);
+        const islSW = addNode('quarry', 'neutral', -135, 155, 10);
+        const islHub = addNode('goldmine', 'neutral', 0, 0, 12, true);
+        const islNE = addNode('quarry', 'neutral', 135, -155, 10);
+        const islSE = addNode('farm', 'neutral', 150, 165, 9);
+
+        const eLumber = addNode('lumber', 'enemy', 315, -130, 11);
+        const eTC = addNode('towncenter', 'enemy', 425, 45, eStart);
+
+        link(pTC, pLumber); link(pTC, islNW); link(pLumber, islSW);
+        link(islNW, islHub); link(islSW, islHub);
+        link(islHub, islNE); link(islHub, islSE);
+        link(islNW, islNE); link(islSW, islSE);
+        link(islNE, eLumber); link(islSE, eTC); link(eLumber, eTC);
+      }
+
+      return { nodes, edges };
+    }
+
+    function generateDecorations(envKey) {
+      const items = [];
+      for (let i = 0; i < 34; i++) {
+        items.push({
+          x: (Math.random() - 0.5) * 1160,
+          y: (Math.random() - 0.5) * 620,
+          r: 12 + Math.random() * 28,
+          phase: Math.random() * Math.PI * 2,
+          kind: envKey
+        });
+      }
+      return items;
+    }
+
+    /* =========================================================================
+       7. START / RESET MATCH
+       ========================================================================= */
+    function startNewMatch() {
+      Sound.march();
+      haptic(25);
+      document.getElementById('modal-setup').classList.add('hidden');
+      document.getElementById('modal-gameover').classList.add('hidden');
+      document.getElementById('wonder-banner').classList.add('hidden');
+      toggleMobileMenu(false);
+
+      const diffCfg = DIFFICULTIES[setupDiff];
+      const { nodes, edges } = generateNodeNetwork(setupEnv, diffCfg);
+
+      game = {
+        env: setupEnv,
+        diff: setupDiff,
+        diffCfg,
+        nodes,
+        edges,
+        decorations: generateDecorations(setupEnv),
+        selectedId: 0,
+        hoveredId: null,
+        draggingFromId: null,
+        dragPointerWorld: { x: 0, y: 0 },
+        sendRatio: 0.6,
+        speed: 1,
+        paused: false,
+        over: false,
+        elapsed: 0,
+        playerAge: 1,
+        enemyAge: 1,
+        res: {
+          player: { ...diffCfg.startRes },
+          enemy: { food: 110, wood: 110, gold: 60, rock: 60 }
+        },
+        rates: {
+          player: { food: 3, wood: 3, gold: 1.5, rock: 1.5 }
+        },
+        squads: [],
+        arrows: [],
+        resourceOrbs: [],
+        particles: [],
+        floatingTexts: [],
+        shockwaves: [],
+        eraFlash: 0,
+        aiTimer: 2.2,
+        wonderTimer: null,
+        wonderOwner: null,
+        resTickAccum: 0
+      };
+
+      const envName = ENVIRONMENTS[setupEnv].name;
+      document.getElementById('hud-env-badge').textContent = `${envName} • ${diffCfg.label}`;
+      document.getElementById('send-ratio-label').textContent = '60%';
+      const deskSpd = document.getElementById('btn-speed');
+      const mobSpd = document.getElementById('btn-speed-mob');
+      if (deskSpd) deskSpd.textContent = '1x';
+      if (mobSpd) mobSpd.textContent = '⚡ 1x';
+      const deskPau = document.getElementById('btn-pause');
+      const mobPau = document.getElementById('btn-pause-mob');
+      if (deskPau) deskPau.textContent = '⏸️';
+      if (mobPau) mobPau.textContent = '⏸️ Pause';
+
+      resizeCanvas();
+      updateHud();
+      updateDock();
+
+      const wantTutorial = document.getElementById('setup-tutorial-check').checked;
+      if (wantTutorial) {
+        startTutorial(false);
+      } else {
+        endTutorial();
+      }
+    }
+
+    function areNodesConnected(aId, bId) {
+      if (!game) return false;
+      return game.edges.some(e => (e[0] === aId && e[1] === bId) || (e[0] === bId && e[1] === aId));
+    }
+
+    function getNeighbors(nodeId) {
+      if (!game) return [];
+      const res = [];
+      for (const [a, b] of game.edges) {
+        if (a === nodeId) res.push(b);
+        else if (b === nodeId) res.push(a);
+      }
+      return res;
+    }
+
+    function getPlayerRelicCount() {
+      if (!game) return 0;
+      return game.nodes.filter(n => n.owner === 'player' && n.hasRelic).length;
+    }
+
+    /* =========================================================================
+       8. POINTER & TOUCH INTERACTION (DRAG-TO-CONNECT OR TAP -> TAP)
+       ========================================================================= */
+    function findNodeAtWorld(wx, wy, extraPad = 14) {
+      if (!game) return null;
+      let best = null;
+      let bestDist = Infinity;
+      const touchPad = extraPad + (view.isPortrait ? 8 : 0);
+      for (const n of game.nodes) {
+        const r = NODE_TYPES[n.type].radius + touchPad;
+        const d = Math.hypot(n.x - wx, n.y - wy);
+        if (d <= r && d < bestDist) {
+          best = n;
+          bestDist = d;
+        }
+      }
+      return best;
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!game || game.over) return;
+      const rect = canvas.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+      const wPos = screenToWorld(sx, sy);
+      const hit = findNodeAtWorld(wPos.x, wPos.y, 16);
+
+      if (hit) {
+        hit.scaleVel = 3.2;
+        if (hit.owner === 'player') {
+          if (
+            game.selectedId !== null &&
+            game.selectedId !== hit.id &&
+            game.nodes[game.selectedId]?.owner === 'player' &&
+            areNodesConnected(game.selectedId, hit.id)
+          ) {
+            // Dragging from a player node onto another friendly node transfers reinforcements
+            game.draggingFromId = hit.id;
+            game.dragPointerWorld = wPos;
+            game.selectedId = hit.id;
+            Sound.select();
+            haptic(12);
+            updateDock();
+            return;
+          }
+          game.selectedId = hit.id;
+          game.draggingFromId = hit.id;
+          game.dragPointerWorld = wPos;
+          Sound.select();
+          haptic(12);
+          updateDock();
+        } else {
+          // Tapped enemy or neutral node: if connected to selected player node, attack immediately!
+          if (
+            game.selectedId !== null &&
+            game.nodes[game.selectedId]?.owner === 'player' &&
+            areNodesConnected(game.selectedId, hit.id)
+          ) {
+            dispatchSquad(game.selectedId, hit.id);
+          } else {
+            game.selectedId = hit.id;
+            Sound.select();
+            haptic(10);
+            updateDock();
+          }
+        }
+      }
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!game) return;
+      const rect = canvas.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+      const wPos = screenToWorld(sx, sy);
+      game.dragPointerWorld = wPos;
+
+      const hit = findNodeAtWorld(wPos.x, wPos.y, 14);
+      const newHover = hit ? hit.id : null;
+      if (newHover !== game.hoveredId) {
+        game.hoveredId = newHover;
+        if (newHover !== null && e.pointerType === 'mouse') Sound.hover();
+      }
+      canvas.style.cursor = (hit || game.draggingFromId !== null) ? 'pointer' : 'default';
+    });
+
+    canvas.addEventListener('pointerup', (e) => {
+      if (!game || game.draggingFromId === null) return;
+      const rect = canvas.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+      const wPos = screenToWorld(sx, sy);
+      const dropNode = findNodeAtWorld(wPos.x, wPos.y, 18);
+
+      const fromId = game.draggingFromId;
+      game.draggingFromId = null;
+
+      if (dropNode && dropNode.id !== fromId && areNodesConnected(fromId, dropNode.id)) {
+        dispatchSquad(fromId, dropNode.id);
+      }
+    });
+
+    canvas.addEventListener('pointercancel', () => {
+      if (game) game.draggingFromId = null;
+    });
+
+    /* =========================================================================
+       9. TACTICAL DISPATCH, ECONOMY, UPGRADES & AGE ADVANCEMENT
+       ========================================================================= */
+    function dispatchSquad(fromId, toId, customRatio = null) {
+      if (!game || game.over || game.paused) return false;
+      const from = game.nodes[fromId];
+      const to = game.nodes[toId];
+      if (!from || !to || !areNodesConnected(fromId, toId)) return false;
+
+      const ratio = customRatio !== null ? customRatio : (from.owner === 'player' ? game.sendRatio : 0.65);
+      const available = Math.floor(from.troops);
+      if (available < 2) {
+        if (from.owner === 'player') {
+          spawnFloatingText(from.x, from.y - 26, 'Need ≥ 2 troops!', '#fbbf24');
+        }
+        return false;
+      }
+
+      const count = Math.max(1, Math.floor(available * ratio));
+      from.troops -= count;
+      from.scaleVel = -2.6;
+
+      const ownerAge = from.owner === 'player' ? game.playerAge : game.enemyAge;
+      const speed = 135 * AGES[ownerAge].speedMult;
+
+      game.squads.push({
+        owner: from.owner,
+        fromId,
+        toId,
+        count,
+        age: ownerAge,
+        progress: 0,
+        speed
+      });
+
+      if (from.owner === 'player') {
+        Sound.march();
+        haptic(18);
+        spawnShockwave(from.x, from.y, '#38bdf8', 52);
+        if (tutorialState.active && tutorialState.step === 0) {
+          setTimeout(() => {
+            if (tutorialState.active && tutorialState.step === 0) nextTutorialStep();
+          }, 550);
+        }
+      }
+      updateDock();
+      return true;
+    }
+
+    function canAfford(cost, side = 'player') {
+      if (!game || !cost) return false;
+      const r = game.res[side];
+      return (
+        r.food >= (cost.food || 0) &&
+        r.wood >= (cost.wood || 0) &&
+        r.gold >= (cost.gold || 0) &&
+        r.rock >= (cost.rock || 0)
+      );
+    }
+
+    function spendRes(cost, side = 'player') {
+      const r = game.res[side];
+      r.food -= (cost.food || 0);
+      r.wood -= (cost.wood || 0);
+      r.gold -= (cost.gold || 0);
+      r.rock -= (cost.rock || 0);
+    }
+
+    function advancePlayerAge() {
+      if (!game || game.over || game.playerAge >= 4) return;
+      const nextAge = game.playerAge + 1;
+      const cfg = AGES[nextAge];
+      if (!canAfford(cfg.cost, 'player')) {
+        Sound.clash();
+        spawnFloatingText(-360, -45, `Need ${cfg.costLabel}`, '#fbbf24');
+        return;
+      }
+
+      spendRes(cfg.cost, 'player');
+      game.playerAge = nextAge;
+      game.eraFlash = 1.0;
+      Sound.ageUp();
+      haptic([25, 40, 35]);
+
+      for (const n of game.nodes) {
+        if (n.owner === 'player') {
+          n.scaleVel = 4.2;
+          n.troops = Math.min(NODE_TYPES[n.type].maxCap + (n.level - 1) * 15, n.troops + 5);
+          spawnShockwave(n.x, n.y, '#facc15', 85);
+        }
+      }
+      const pTC = game.nodes.find(n => n.owner === 'player' && n.type === 'towncenter');
+      if (pTC) {
+        spawnFloatingText(pTC.x, pTC.y - 38, `AGE ${cfg.roman}: ${cfg.name.toUpperCase()}!`, '#fde047');
+      }
+
+      updateHud();
+      updateDock();
+    }
+
+    function rallyTroopsAtSelected() {
+      if (!game || game.selectedId === null) return;
+      const n = game.nodes[game.selectedId];
+      if (!n || n.owner !== 'player') return;
+      const cost = { food: 40, wood: 15, gold: 0, rock: 0 };
+      if (!canAfford(cost)) {
+        spawnFloatingText(n.x, n.y - 25, 'Need 40🌾 15🪵', '#fbbf24');
+        return;
+      }
+      const maxCap = NODE_TYPES[n.type].maxCap + (n.level - 1) * 15;
+      if (n.troops >= maxCap) {
+        spawnFloatingText(n.x, n.y - 25, 'Garrison Full!', '#94a3b8');
+        return;
+      }
+      spendRes(cost);
+      n.troops = Math.min(maxCap, n.troops + 12);
+      n.scaleVel = 3.5;
+      Sound.march();
+      haptic(15);
+      spawnShockwave(n.x, n.y, '#38bdf8', 58);
+      spawnFloatingText(n.x, n.y - 28, '+12 Troops!', '#38bdf8');
+      updateHud();
+      updateDock();
+    }
+
+    function fortifySelectedNode() {
+      if (!game || game.selectedId === null) return;
+      const n = game.nodes[game.selectedId];
+      if (!n || n.owner !== 'player') return;
+      const cost = { food: 0, wood: 25, gold: 0, rock: 35 };
+      if (!canAfford(cost)) {
+        spawnFloatingText(n.x, n.y - 25, 'Need 25🪵 35🪨', '#fbbf24');
+        return;
+      }
+      spendRes(cost);
+      n.shieldTime = 18;
+      n.scaleVel = 3.4;
+      Sound.build();
+      haptic(20);
+      spawnShockwave(n.x, n.y, '#34d399', 68);
+      spawnFloatingText(n.x, n.y - 28, '🛡️ Fortified (+50% Def)', '#34d399');
+      updateHud();
+      updateDock();
+    }
+
+    function upgradeSelectedNode() {
+      if (!game || game.selectedId === null) return;
+      const n = game.nodes[game.selectedId];
+      if (!n || n.owner !== 'player' || n.level >= 3) return;
+      const mult = n.level;
+      const cost = {
+        food: 45 * mult,
+        wood: 55 * mult,
+        gold: 25 * mult,
+        rock: 25 * mult
+      };
+      if (!canAfford(cost)) {
+        spawnFloatingText(n.x, n.y - 25, `Need ${cost.food}🌾 ${cost.wood}🪵 ${cost.gold}🪙 ${cost.rock}🪨`, '#fbbf24');
+        return;
+      }
+      spendRes(cost);
+      n.level += 1;
+      n.scaleVel = 4.0;
+      Sound.build();
+      haptic(22);
+      spawnShockwave(n.x, n.y, '#fbbf24', 72);
+      spawnFloatingText(n.x, n.y - 28, `★ Upgraded to Lv.${n.level}!`, '#fde047');
+      updateHud();
+      updateDock();
+    }
+
+    function convertSelectedNode(targetType) {
+      if (!game || game.selectedId === null) return;
+      const n = game.nodes[game.selectedId];
+      if (!n || n.owner !== 'player' || n.type === 'towncenter') return;
+
+      let cost = null;
+      let reqAge = 1;
+      if (targetType === 'tower') {
+        cost = { food: 0, wood: 65, gold: 20, rock: 70 };
+        reqAge = 1;
+      } else if (targetType === 'castle') {
+        cost = { food: 60, wood: 110, gold: 90, rock: 130 };
+        reqAge = 3;
+      } else if (targetType === 'wonder') {
+        cost = { food: 220, wood: 220, gold: 240, rock: 240 };
+        reqAge = 4;
+      }
+      if (!cost) return;
+
+      if (game.playerAge < reqAge) {
+        spawnFloatingText(n.x, n.y - 25, `Requires Age ${AGES[reqAge].roman}!`, '#fbbf24');
+        return;
+      }
+      if (!canAfford(cost)) {
+        spawnFloatingText(n.x, n.y - 25, 'Insufficient Resources!', '#fbbf24');
+        return;
+      }
+
+      spendRes(cost);
+      n.type = targetType;
+      n.scaleVel = 4.5;
+      Sound.build();
+      haptic([20, 30, 20]);
+      spawnShockwave(n.x, n.y, '#facc15', 88);
+      spawnFloatingText(n.x, n.y - 30, `${NODE_TYPES[targetType].icon} Built ${NODE_TYPES[targetType].name}!`, '#fde047');
+
+      if (targetType === 'wonder') {
+        game.wonderOwner = 'player';
+        game.wonderTimer = 30;
+        const banner = document.getElementById('wonder-banner');
+        banner.classList.remove('hidden');
+        banner.textContent = '🕌 WONDER VICTORY COUNTDOWN: 30s';
+      }
+
+      updateHud();
+      updateDock();
+    }
+
+    function marketTrade(sellKey, buyKey) {
+      if (!game) return;
+      const r = game.res.player;
+      if (r[sellKey] < 100) {
+        spawnFloatingText(-380, 0, 'Need 100 to trade!', '#fbbf24');
+        return;
+      }
+      r[sellKey] -= 100;
+      r[buyKey] += 65;
+      Sound.trade();
+      haptic(12);
+      const pTC = game.nodes.find(n => n.owner === 'player' && n.type === 'towncenter');
+      if (pTC) {
+        const iconMap = { gold: '🪙', rock: '🪨', food: '🌾', wood: '🪵' };
+        spawnFloatingText(pTC.x, pTC.y - 28, `+65 ${iconMap[buyKey]}`, '#fde047');
+      }
+      updateHud();
+      updateDock();
+    }
+
+    function attackSelectedFromNearest() {
+      if (!game || game.selectedId === null) return;
+      const target = game.nodes[game.selectedId];
+      if (!target || target.owner === 'player') return;
+      const neighbors = getNeighbors(target.id)
+        .map(id => game.nodes[id])
+        .filter(n => n && n.owner === 'player' && n.troops >= 2)
+        .sort((a, b) => b.troops - a.troops);
+
+      if (neighbors.length === 0) {
+        spawnFloatingText(target.x, target.y - 25, 'Capture an adjacent node first!', '#fbbf24');
+        return;
+      }
+      dispatchSquad(neighbors[0].id, target.id);
+    }
+
+    /* =========================================================================
+       10. VISUAL EFFECTS (ORBS, SHOCKWAVES, PARTICLES, FLOATING TEXT)
+       ========================================================================= */
+    function spawnShockwave(x, y, color, maxR = 65) {
+      if (!game) return;
+      game.shockwaves.push({ x, y, r: 10, maxR, color, alpha: 0.9 });
+    }
+
+    function spawnFloatingText(x, y, text, color = '#ffffff') {
+      if (!game) return;
+      game.floatingTexts.push({ x, y, text, color, life: 1.35, maxLife: 1.35 });
+    }
+
+    function spawnBurstParticles(x, y, color, count = 12) {
+      if (!game) return;
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const spd = 35 + Math.random() * 75;
+        game.particles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          r: 2.2 + Math.random() * 2.5,
+          color,
+          life: 0.55 + Math.random() * 0.25,
+          maxLife: 0.8
+        });
+      }
+    }
+
+    /* =========================================================================
+       11. SIMULATION UPDATE LOOP (COMBAT, TOWERS, ECONOMY, AI, WIN CHECKS)
+       ========================================================================= */
+    function updateSimulation(dt) {
+      if (!game || game.over || game.paused) return;
+      const stepDt = dt * game.speed;
+      game.elapsed += stepDt;
+
+      if (game.eraFlash > 0) {
+        game.eraFlash = Math.max(0, game.eraFlash - stepDt * 1.1);
+      }
+
+      // 1. Node Spring Physics, Garrison Regeneration, Shield Timers & Tower Firing
+      const pTC = game.nodes.find(n => n.owner === 'player' && n.type === 'towncenter');
+      const eTC = game.nodes.find(n => n.owner === 'enemy' && n.type === 'towncenter');
+
+      for (const n of game.nodes) {
+        // Spring bounce physics
+        const springForce = (1 - n.scale) * 140;
+        n.scaleVel = (n.scaleVel + springForce * stepDt) * Math.exp(-12 * stepDt);
+        n.scale += n.scaleVel * stepDt;
+
+        if (n.capturePulse > 0) n.capturePulse = Math.max(0, n.capturePulse - stepDt * 1.6);
+        if (n.shieldTime > 0) n.shieldTime = Math.max(0, n.shieldTime - stepDt);
+
+        if (n.owner !== 'neutral') {
+          const cfg = NODE_TYPES[n.type];
+          const ageMult = n.owner === 'player'
+            ? AGES[game.playerAge].prodMult
+            : AGES[game.enemyAge].prodMult * game.diffCfg.aiProdMult;
+          const lvlMult = 1 + (n.level - 1) * 0.25;
+          const maxCap = cfg.maxCap + (n.level - 1) * 15;
+
+          if (n.troops < maxCap) {
+            n.troops = Math.min(maxCap, n.troops + cfg.genTroops * ageMult * lvlMult * stepDt);
+          }
+
+          // Watch Towers & Castles fire arrows at enemy squads in range
+          if ((n.type === 'tower' || n.type === 'castle') && cfg.range) {
+            n.fireCooldown -= stepDt;
+            if (n.fireCooldown <= 0) {
+              let targetSq = null;
+              let bestD = cfg.range;
+              for (const sq of game.squads) {
+                if (sq.owner === n.owner || sq.count <= 0) continue;
+                const a = game.nodes[sq.fromId];
+                const b = game.nodes[sq.toId];
+                const ctrl = getEdgeControlPoint(a, b);
+                const pos = evalQuadBezier(a, ctrl, b, sq.progress);
+                const d = Math.hypot(pos.x - n.x, pos.y - n.y);
+                if (d <= bestD) {
+                  bestD = d;
+                  targetSq = sq;
+                }
+              }
+              if (targetSq) {
+                n.fireCooldown = cfg.fireRate;
+                game.arrows.push({
+                  owner: n.owner,
+                  x: n.x,
+                  y: n.y,
+                  targetSq,
+                  dmg: cfg.dmg * (1 + (n.level - 1) * 0.3),
+                  speed: 420
+                });
+                if (n.owner === 'player') Sound.arrow();
+              }
+            }
+          }
+        }
+      }
+
+      // 2. Resource Generation & Flying Resource Orbs (every 1.0s)
+      game.resTickAccum += stepDt;
+      if (game.resTickAccum >= 1.0) {
+        game.resTickAccum -= 1.0;
+
+        const pRates = { food: 0, wood: 0, gold: 0, rock: 0 };
+        const eRates = { food: 0, wood: 0, gold: 0, rock: 0 };
+
+        for (const n of game.nodes) {
+          if (n.owner === 'neutral') continue;
+          const cfg = NODE_TYPES[n.type];
+          const ageProd = n.owner === 'player'
+            ? AGES[game.playerAge].prodMult
+            : AGES[game.enemyAge].prodMult * game.diffCfg.aiProdMult;
+          const lvlMult = 1 + (n.level - 1) * 0.25;
+          const mult = ageProd * lvlMult;
+
+          const f = cfg.res.food * mult;
+          const w = cfg.res.wood * mult;
+          const g = (cfg.res.gold + (n.hasRelic ? 3.0 : 0)) * mult;
+          const r = cfg.res.rock * mult;
+
+          if (n.owner === 'player') {
+            pRates.food += f;
+            pRates.wood += w;
+            pRates.gold += g;
+            pRates.rock += r;
+
+            // Launch visual resource orb toward Player Town Center
+            if (pTC && n.id !== pTC.id) {
+              let orbColor = '#fb7185';
+              if (g >= f && g >= w && g >= r) orbColor = '#facc15';
+              else if (r >= f && r >= w) orbColor = '#cbd5e1';
+              else if (w > f) orbColor = '#f59e0b';
+              game.resourceOrbs.push({
+                x: n.x,
+                y: n.y,
+                tx: pTC.x,
+                ty: pTC.y,
+                t: 0,
+                color: orbColor
+              });
+            }
+          } else {
+            eRates.food += f;
+            eRates.wood += w;
+            eRates.gold += g;
+            eRates.rock += r;
+          }
+        }
+
+        game.rates.player = pRates;
+        game.res.player.food += pRates.food;
+        game.res.player.wood += pRates.wood;
+        game.res.player.gold += pRates.gold;
+        game.res.player.rock += pRates.rock;
+
+        game.res.enemy.food += eRates.food;
+        game.res.enemy.wood += eRates.wood;
+        game.res.enemy.gold += eRates.gold;
+        game.res.enemy.rock += eRates.rock;
+
+        updateHud();
+        updateDock();
+      }
+
+      // 3. Squad Movement, Mid-Road Clashes & Node Arrivals
+      for (let i = 0; i < game.squads.length; i++) {
+        const sq = game.squads[i];
+        if (sq.count <= 0) continue;
+        const a = game.nodes[sq.fromId];
+        const b = game.nodes[sq.toId];
+        const dist = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+        sq.progress += (sq.speed * stepDt) / dist;
+
+        // Check head-on mid-road collision with opposing squad on same edge
+        for (let j = i + 1; j < game.squads.length; j++) {
+          const other = game.squads[j];
+          if (other.count <= 0 || other.owner === sq.owner) continue;
+          if (other.fromId === sq.toId && other.toId === sq.fromId) {
+            if (Math.abs((1 - other.progress) - sq.progress) < 0.08) {
+              const pAge = sq.owner === 'player' ? game.playerAge : game.enemyAge;
+              const oAge = other.owner === 'player' ? game.playerAge : game.enemyAge;
+              const relicBonusSq = sq.owner === 'player' ? (1 + getPlayerRelicCount() * 0.2) : 1;
+              const relicBonusOt = other.owner === 'player' ? (1 + getPlayerRelicCount() * 0.2) : 1;
+
+              const pwrA = sq.count * AGES[pAge].atkMult * relicBonusSq;
+              const pwrB = other.count * AGES[oAge].atkMult * relicBonusOt;
+
+              const ctrl = getEdgeControlPoint(a, b);
+              const clashPt = evalQuadBezier(a, ctrl, b, sq.progress);
+              spawnBurstParticles(clashPt.x, clashPt.y, '#fbbf24', 10);
+              Sound.clash();
+
+              if (pwrA > pwrB) {
+                sq.count = Math.max(1, Math.round((pwrA - pwrB) / (AGES[pAge].atkMult * relicBonusSq)));
+                other.count = 0;
+              } else if (pwrB > pwrA) {
+                other.count = Math.max(1, Math.round((pwrB - pwrA) / (AGES[oAge].atkMult * relicBonusOt)));
+                sq.count = 0;
+              } else {
+                sq.count = 0;
+                other.count = 0;
+              }
+            }
+          }
+        }
+
+        // Arrival at destination node
+        if (sq.count > 0 && sq.progress >= 1.0) {
+          resolveSquadArrival(sq, b);
+          sq.count = 0;
+        }
+      }
+      game.squads = game.squads.filter(s => s.count > 0);
+
+      // 4. Tower & Castle Arrows
+      for (const ar of game.arrows) {
+        if (!ar.targetSq || ar.targetSq.count <= 0) {
+          ar.done = true;
+          continue;
+        }
+        const a = game.nodes[ar.targetSq.fromId];
+        const b = game.nodes[ar.targetSq.toId];
+        const ctrl = getEdgeControlPoint(a, b);
+        const targetPos = evalQuadBezier(a, ctrl, b, ar.targetSq.progress);
+        const dx = targetPos.x - ar.x;
+        const dy = targetPos.y - ar.y;
+        const d = Math.hypot(dx, dy);
+
+        if (d < 14) {
+          ar.targetSq.count = Math.max(0, ar.targetSq.count - ar.dmg);
+          spawnBurstParticles(targetPos.x, targetPos.y, '#fde047', 5);
+          ar.done = true;
+        } else {
+          ar.x += (dx / d) * ar.speed * stepDt;
+          ar.y += (dy / d) * ar.speed * stepDt;
+        }
+      }
+      game.arrows = game.arrows.filter(ar => !ar.done);
+
+      // 5. Resource Orbs, Shockwaves, Particles & Floating Text
+      for (const orb of game.resourceOrbs) {
+        orb.t += stepDt * 1.45;
+      }
+      game.resourceOrbs = game.resourceOrbs.filter(o => o.t < 1);
+
+      for (const sw of game.shockwaves) {
+        sw.r += (sw.maxR - sw.r) * Math.min(1, stepDt * 6.5);
+        sw.alpha -= stepDt * 1.5;
+      }
+      game.shockwaves = game.shockwaves.filter(sw => sw.alpha > 0);
+
+      for (const pt of game.particles) {
+        pt.x += pt.vx * stepDt;
+        pt.y += pt.vy * stepDt;
+        pt.vx *= Math.exp(-4 * stepDt);
+        pt.vy *= Math.exp(-4 * stepDt);
+        pt.life -= stepDt;
+      }
+      game.particles = game.particles.filter(pt => pt.life > 0);
+
+      for (const ft of game.floatingTexts) {
+        ft.y -= 26 * stepDt;
+        ft.life -= stepDt;
+      }
+      game.floatingTexts = game.floatingTexts.filter(ft => ft.life > 0);
+
+      // 6. Enemy Commander AI
+      game.aiTimer -= stepDt;
+      if (game.aiTimer <= 0) {
+        game.aiTimer = game.diffCfg.aiInterval * (0.85 + Math.random() * 0.3);
+        runEnemyAI();
+      }
+
+      // 7. Wonder Victory Countdown & Victory/Defeat Checks
+      if (game.wonderTimer !== null && game.wonderOwner) {
+        const wonderNode = game.nodes.find(n => n.type === 'wonder' && n.owner === game.wonderOwner);
+        if (!wonderNode) {
+          game.wonderTimer = null;
+          game.wonderOwner = null;
+          document.getElementById('wonder-banner').classList.add('hidden');
+        } else {
+          game.wonderTimer -= stepDt;
+          const banner = document.getElementById('wonder-banner');
+          banner.classList.remove('hidden');
+          banner.textContent = `🕌 ${game.wonderOwner === 'player' ? 'YOUR' : 'ENEMY'} WONDER VICTORY: ${Math.max(0, Math.ceil(game.wonderTimer))}s`;
+          if (game.wonderTimer <= 0) {
+            endMatch(game.wonderOwner === 'player', 'Wonder Victory! Your civilization stood triumphant for 30 seconds!');
+            return;
+          }
+        }
+      }
+
+      if (pTC && pTC.owner !== 'player') {
+        endMatch(false, 'Your Town Center was captured by the enemy!');
+        return;
+      }
+      if (eTC && eTC.owner !== 'enemy') {
+        endMatch(true, 'Conquest Victory! You captured the enemy Town Center!');
+        return;
+      }
+
+      const totalTreas = game.res.player.food + game.res.player.wood + game.res.player.gold + game.res.player.rock;
+      if (game.playerAge === 4 && totalTreas >= 1200) {
+        endMatch(true, 'Imperial Hegemony Victory! You reached Age IV with 1,200+ Treasury!');
+      }
+    }
+
+    function resolveSquadArrival(sq, node) {
+      node.scaleVel = 3.2;
+
+      if (node.owner === sq.owner) {
+        // Friendly reinforcement
+        const maxCap = NODE_TYPES[node.type].maxCap + (node.level - 1) * 15;
+        node.troops = Math.min(maxCap + 20, node.troops + sq.count);
+        spawnShockwave(node.x, node.y, sq.owner === 'player' ? '#38bdf8' : '#fb7185', 45);
+        return;
+      }
+
+      // Attacking Neutral or Enemy Node
+      const atkAge = sq.owner === 'player' ? game.playerAge : game.enemyAge;
+      const defAge = node.owner === 'player' ? game.playerAge : (node.owner === 'enemy' ? game.enemyAge : 1);
+
+      const atkRelic = sq.owner === 'player' ? (1 + getPlayerRelicCount() * 0.2) : 1;
+      const atkPower = sq.count * AGES[atkAge].atkMult * atkRelic;
+
+      const shieldMult = node.shieldTime > 0 ? 1.5 : 1.0;
+      const lvlDefMult = 1 + (node.level - 1) * 0.18;
+      const typeDefMult = (node.type === 'castle' ? 1.35 : (node.type === 'tower' ? 1.2 : 1.0));
+      const defFactor = AGES[defAge].defMult * shieldMult * lvlDefMult * typeDefMult;
+      const defPower = node.troops * defFactor;
+
+      if (atkPower > defPower) {
+        // Captured!
+        const prevOwner = node.owner;
+        node.owner = sq.owner;
+        node.troops = Math.max(2, Math.round((atkPower - defPower) / (AGES[atkAge].atkMult * atkRelic)));
+        node.shieldTime = 0;
+        node.capturePulse = 1.0;
+
+        if (node.type === 'wonder') {
+          game.wonderOwner = sq.owner;
+          game.wonderTimer = 30;
+        }
+
+        const color = sq.owner === 'player' ? '#38bdf8' : '#f43f5e';
+        spawnShockwave(node.x, node.y, color, 82);
+        spawnBurstParticles(node.x, node.y, color, 16);
+
+        if (sq.owner === 'player') {
+          Sound.capture();
+          haptic([20, 35, 20]);
+          spawnFloatingText(node.x, node.y - 28, node.hasRelic ? '🏺 Relic Captured!' : 'Captured!', '#38bdf8');
+        } else if (prevOwner === 'player') {
+          Sound.clash();
+          haptic(30);
+          spawnFloatingText(node.x, node.y - 28, 'Node Lost!', '#fb7185');
+        }
+      } else {
+        // Defender holds
+        node.troops = Math.max(1, (defPower - atkPower) / defFactor);
+        spawnBurstParticles(node.x, node.y, '#fbbf24', 9);
+        if (sq.owner === 'player' || node.owner === 'player') Sound.clash();
+      }
+      updateDock();
+    }
+
+    function runEnemyAI() {
+      if (!game || game.over) return;
+
+      // 1. Enemy Age Advancement (capped by difficulty)
+      if (game.enemyAge < game.diffCfg.aiMaxAge) {
+        const nextAge = game.enemyAge + 1;
+        const cost = AGES[nextAge].cost;
+        if (canAfford(cost, 'enemy')) {
+          spendRes(cost, 'enemy');
+          game.enemyAge = nextAge;
+          const eTC = game.nodes.find(n => n.owner === 'enemy' && n.type === 'towncenter');
+          if (eTC) spawnShockwave(eTC.x, eTC.y, '#f43f5e', 75);
+        }
+      }
+
+      // 2. Enemy Node Upgrade
+      const enemyNodes = game.nodes.filter(n => n.owner === 'enemy');
+      if (enemyNodes.length > 0 && Math.random() < 0.35) {
+        const candidate = enemyNodes[Math.floor(Math.random() * enemyNodes.length)];
+        if (candidate.level < 3) {
+          const mult = candidate.level;
+          const cost = { food: 45 * mult, wood: 55 * mult, gold: 25 * mult, rock: 25 * mult };
+          if (canAfford(cost, 'enemy')) {
+            spendRes(cost, 'enemy');
+            candidate.level += 1;
+          }
+        }
+      }
+
+      // 3. Enemy Tactical Dispatch
+      let bestMove = null;
+      let bestScore = -Infinity;
+
+      for (const src of enemyNodes) {
+        if (src.troops < 9) continue;
+        const sendCount = Math.floor(src.troops * 0.65);
+
+        for (const nbId of getNeighbors(src.id)) {
+          const dst = game.nodes[nbId];
+          if (!dst) continue;
+          if (game.diffCfg.aiAvoidPlayerTC && dst.owner === 'player' && dst.type === 'towncenter') {
+            continue;
+          }
+
+          let score = -Infinity;
+          if (dst.owner !== 'enemy') {
+            const margin = sendCount * AGES[game.enemyAge].atkMult - dst.troops;
+            if (margin > 1.5) {
+              score = 35 + margin + (dst.hasRelic ? 25 : 0) + (dst.type === 'towncenter' ? 50 : 0);
+            }
+          } else if (dst.troops < src.troops - 10) {
+            // Reinforce frontline friendly node
+            const dstFrontline = getNeighbors(dst.id).some(id => game.nodes[id]?.owner !== 'enemy');
+            if (dstFrontline) {
+              score = 12 + (src.troops - dst.troops) * 0.3;
+            }
+          }
+
+          if (score > bestScore) {
+            bestScore = score;
+            bestMove = { fromId: src.id, toId: dst.id };
+          }
+        }
+      }
+
+      if (bestMove) {
+        dispatchSquad(bestMove.fromId, bestMove.toId, 0.65);
+      }
+    }
+
+    function endMatch(playerWon, subtitle) {
+      if (!game || game.over) return;
+      game.over = true;
+      endTutorial();
+
+      if (playerWon) {
+        Sound.win();
+        haptic([30, 50, 30, 50, 60]);
+        document.getElementById('go-icon').textContent = '👑';
+        document.getElementById('go-title').textContent = 'VICTORY!';
+        document.getElementById('go-title').className = 'font-display text-3xl font-black text-amber-400';
+      } else {
+        Sound.lose();
+        haptic([80, 60, 80]);
+        document.getElementById('go-icon').textContent = '⚔️';
+        document.getElementById('go-title').textContent = 'DEFEAT';
+        document.getElementById('go-title').className = 'font-display text-3xl font-black text-rose-400';
+      }
+
+      document.getElementById('go-subtitle').textContent = subtitle;
+      const ageCfg = AGES[game.playerAge];
+      document.getElementById('go-age').textContent = `Age ${ageCfg.roman} • ${ageCfg.name}`;
+      const mins = Math.floor(game.elapsed / 60);
+      const secs = Math.floor(game.elapsed % 60);
+      document.getElementById('go-time').textContent = `${mins}m ${secs}s`;
+      document.getElementById('modal-gameover').classList.remove('hidden');
+    }
+
+    /* =========================================================================
+       12. HUD & CONTEXTUAL ACTION DOCK RENDERING
+       ========================================================================= */
+    function updateHud() {
+      if (!game) return;
+      const r = game.res.player;
+      const rt = game.rates.player;
+
+      document.getElementById('res-food').textContent = Math.floor(r.food);
+      document.getElementById('res-wood').textContent = Math.floor(r.wood);
+      document.getElementById('res-gold').textContent = Math.floor(r.gold);
+      document.getElementById('res-rock').textContent = Math.floor(r.rock);
+
+      document.getElementById('rate-food').textContent = `+${rt.food.toFixed(1)}/s`;
+      document.getElementById('rate-wood').textContent = `+${rt.wood.toFixed(1)}/s`;
+      document.getElementById('rate-gold').textContent = `+${rt.gold.toFixed(1)}/s`;
+      document.getElementById('rate-rock').textContent = `+${rt.rock.toFixed(1)}/s`;
+
+      const eTC = game.nodes.find(n => n.type === 'towncenter' && n.owner === 'enemy');
+      document.getElementById('hud-enemy-tc').textContent = eTC ? Math.floor(eTC.troops) : '0';
+
+      const treas = Math.floor(r.food + r.wood + r.gold + r.rock);
+      document.getElementById('hud-treasury').textContent = treas;
+
+      const curAge = AGES[game.playerAge];
+      const ageBtn = document.getElementById('btn-age-up');
+      document.getElementById('hud-age-title').textContent = `Age ${curAge.roman} • ${curAge.name.replace(' Age', '')}`;
+
+      if (game.playerAge < 4) {
+        const nxt = AGES[game.playerAge + 1];
+        document.getElementById('hud-age-cost').textContent = nxt.costLabel;
+        document.getElementById('hud-age-badge').textContent = `⬆️ Age ${nxt.roman}`;
+        ageBtn.classList.toggle('age-ready-pulse', canAfford(nxt.cost, 'player'));
+      } else {
+        document.getElementById('hud-age-cost').textContent = 'Max Era Reached';
+        document.getElementById('hud-age-badge').textContent = '👑 MAX';
+        ageBtn.classList.remove('age-ready-pulse');
+      }
+    }
+
+    function updateDock() {
+      if (!game) return;
+      const n = game.selectedId !== null ? game.nodes[game.selectedId] : game.nodes[0];
+      if (!n) return;
+
+      const cfg = NODE_TYPES[n.type];
+      const iconEl = document.getElementById('dock-icon');
+      const titleEl = document.getElementById('dock-title');
+      const statsEl = document.getElementById('dock-stats');
+      const descEl = document.getElementById('dock-desc');
+      const actionsEl = document.getElementById('dock-actions');
+
+      let displayIcon = cfg.icon;
+      if (n.type === 'towncenter' && n.owner === 'player') {
+        displayIcon = AGES[game.playerAge].icon;
+      } else if (n.type === 'towncenter' && n.owner === 'enemy') {
+        displayIcon = AGES[game.enemyAge].icon;
+      }
+
+      iconEl.textContent = displayIcon;
+      iconEl.className = `w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl flex items-center justify-center text-lg sm:text-xl shadow-inner shrink-0 border-2 ${
+        n.owner === 'player'
+          ? 'bg-sky-500/20 border-sky-400'
+          : n.owner === 'enemy'
+            ? 'bg-rose-500/20 border-rose-400'
+            : 'bg-slate-700/40 border-slate-400'
+      }`;
+
+      const ownerTag = n.owner === 'player' ? 'Your' : (n.owner === 'enemy' ? 'Enemy' : 'Neutral');
+      titleEl.textContent = `${ownerTag} ${cfg.name}${n.hasRelic ? ' 🏺' : ''}`;
+      statsEl.textContent = `Lv.${n.level} • Garrison ${Math.floor(n.troops)}${n.shieldTime > 0 ? ` • 🛡️${Math.ceil(n.shieldTime)}s` : ''}`;
+      descEl.textContent = n.hasRelic
+        ? 'Sacred Relic Node: Controlling grants +20% Global Attack & +3 Gold/s!'
+        : cfg.desc;
+
+      if (n.owner === 'player') {
+        const rallyReady = canAfford({ food: 40, wood: 15 });
+        const fortReady = canAfford({ wood: 25, rock: 35 });
+        const upgMult = n.level;
+        const upgCost = { food: 45 * upgMult, wood: 55 * upgMult, gold: 25 * upgMult, rock: 25 * upgMult };
+        const upgReady = n.level < 3 && canAfford(upgCost);
+
+        let html = `
+          <button onclick="rallyTroopsAtSelected()" class="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl border text-left transition shrink-0 ${
+            rallyReady
+              ? 'bg-sky-500/25 hover:bg-sky-500/35 border-sky-400/60 text-sky-100'
+              : 'bg-white/5 border-white/10 text-slate-400'
+          }">
+            <div class="text-[11px] font-extrabold whitespace-nowrap">⚔️ +12 Troops</div>
+            <div class="text-[9px] text-slate-300 whitespace-nowrap">40🌾 15🪵</div>
+          </button>
+
+          <button onclick="fortifySelectedNode()" class="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl border text-left transition shrink-0 ${
+            fortReady
+              ? 'bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-400/55 text-emerald-100'
+              : 'bg-white/5 border-white/10 text-slate-400'
+          }">
+            <div class="text-[11px] font-extrabold whitespace-nowrap">🛡️ Defend</div>
+            <div class="text-[9px] text-slate-300 whitespace-nowrap">25🪵 35🪨</div>
+          </button>
+        `;
+
+        if (n.level < 3) {
+          html += `
+            <button onclick="upgradeSelectedNode()" class="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl border text-left transition shrink-0 ${
+              upgReady
+                ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/55 text-amber-100'
+                : 'bg-white/5 border-white/10 text-slate-400'
+            }">
+              <div class="text-[11px] font-extrabold whitespace-nowrap">★ Lv.${n.level + 1}</div>
+              <div class="text-[9px] text-slate-300 whitespace-nowrap">${upgCost.food}🌾 ${upgCost.wood}🪵 ${upgCost.gold}🪙</div>
+            </button>
+          `;
+        }
+
+        if (n.type === 'towncenter') {
+          html += `
+            <button onclick="marketTrade('food', 'gold')" class="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-yellow-500/15 hover:bg-yellow-500/25 border border-yellow-400/40 text-yellow-200 text-left transition shrink-0">
+              <div class="text-[11px] font-extrabold whitespace-nowrap">⚖️ 100🌾→65🪙</div>
+              <div class="text-[9px] text-slate-300 whitespace-nowrap">Market Gold</div>
+            </button>
+            <button onclick="marketTrade('wood', 'rock')" class="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-slate-500/20 hover:bg-slate-500/30 border border-slate-400/40 text-slate-200 text-left transition shrink-0">
+              <div class="text-[11px] font-extrabold whitespace-nowrap">⚖️ 100🪵→65🪨</div>
+              <div class="text-[9px] text-slate-300 whitespace-nowrap">Market Rock</div>
+            </button>
+          `;
+        } else {
+          if (n.type !== 'tower' && n.type !== 'castle' && n.type !== 'wonder') {
+            html += `
+              <button onclick="convertSelectedNode('tower')" class="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/45 text-indigo-200 text-left transition shrink-0">
+                <div class="text-[11px] font-extrabold whitespace-nowrap">🗼 Tower</div>
+                <div class="text-[9px] text-slate-300 whitespace-nowrap">65🪵 20🪙 70🪨</div>
+              </button>
+            `;
+          }
+          if (n.type !== 'castle' && n.type !== 'wonder') {
+            html += `
+              <button onclick="convertSelectedNode('castle')" class="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/45 text-purple-200 text-left transition shrink-0">
+                <div class="text-[11px] font-extrabold whitespace-nowrap">🏰 Castle (III)</div>
+                <div class="text-[9px] text-slate-300 whitespace-nowrap">110🪵 90🪙 130🪨</div>
+              </button>
+            `;
+          }
+          if (game.playerAge === 4 && n.type !== 'wonder') {
+            html += `
+              <button onclick="convertSelectedNode('wonder')" class="px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-amber-400/25 hover:bg-amber-400/35 border border-amber-300 text-amber-200 text-left transition shrink-0">
+                <div class="text-[11px] font-extrabold whitespace-nowrap">🕌 Wonder (IV)</div>
+                <div class="text-[9px] text-slate-200 whitespace-nowrap">220 All Res</div>
+              </button>
+            `;
+          }
+        }
+
+        actionsEl.innerHTML = html;
+      } else {
+        actionsEl.innerHTML = `
+          <button onclick="attackSelectedFromNearest()" class="px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-extrabold text-[11px] sm:text-xs shadow-lg shrink-0 transition">
+            ⚔️ Attack from Nearest Node
+          </button>
+        `;
+      }
+      resizeCanvas();
+    }
+
+    function toggleSendRatio() {
+      if (!game) return;
+      Sound.select();
+      const ratios = [0.5, 0.6, 0.8, 1.0];
+      const idx = ratios.indexOf(game.sendRatio);
+      game.sendRatio = ratios[(idx + 1) % ratios.length];
+      document.getElementById('send-ratio-label').textContent = `${Math.round(game.sendRatio * 100)}%`;
+    }
+
+    function toggleGameSpeed() {
+      if (!game) return;
+      Sound.select();
+      game.speed = game.speed === 1 ? 2 : 1;
+      const deskBtn = document.getElementById('btn-speed');
+      const mobBtn = document.getElementById('btn-speed-mob');
+      if (deskBtn) deskBtn.textContent = `${game.speed}x`;
+      if (mobBtn) mobBtn.textContent = `⚡ ${game.speed}x`;
+    }
+
+    function togglePause() {
+      if (!game) return;
+      Sound.select();
+      game.paused = !game.paused;
+      const deskBtn = document.getElementById('btn-pause');
+      const mobBtn = document.getElementById('btn-pause-mob');
+      if (deskBtn) deskBtn.textContent = game.paused ? '▶️' : '⏸️';
+      if (mobBtn) mobBtn.textContent = game.paused ? '▶️ Play' : '⏸️ Pause';
+    }
+
+    /* =========================================================================
+       13. STEP-BY-STEP INTERACTIVE TUTORIAL (6 GUIDED STEPS)
+       ========================================================================= */
+    const TUTORIAL_STEPS = [
+      {
+        title: '1. Connect & Capture Nodes',
+        body: 'Drag a dotted line from your blue Town Center to an adjacent neutral node (or tap your node, then tap its neighbor) to send troops!',
+        spotlight: 'first_link'
+      },
+      {
+        title: '2. Harvest 4 Core Resources',
+        body: 'Captured Farms 🌾, Lumber Camps 🪵, Gold Mines 🪙, and Quarries 🪨 automatically send glowing resource orbs to your Town Center every second.',
+        spotlight: 'resources'
+      },
+      {
+        title: '3. Rally Troops & Fortify Shields',
+        body: 'Select any blue node and use the bottom dock to Rally +12 Troops (Food & Wood) or activate a 🛡️ Defend Shield (+50% Defense for 18s).',
+        spotlight: 'selected_node'
+      },
+      {
+        title: '4. Advance Ages (Age I → Age IV)',
+        body: 'Click the top-right Era button to advance from Dark Age (I) to Imperial Age (IV), upgrading your Town Center architecture, army size, and attack power!',
+        spotlight: 'player_tc'
+      },
+      {
+        title: '5. Sacred Relics & Watch Towers',
+        body: 'Capture the central 🏺 Sacred Relic node for +20% Global Attack & +3 Gold/s, or convert frontier nodes into Watch Towers 🗼 and Castles 🏰.',
+        spotlight: 'relic'
+      },
+      {
+        title: '6. Three Paths to Victory',
+        body: 'Win by Conquest (capture the red Enemy Town Center), Wonder Victory (build a 🕌 Wonder in Age IV and hold 30s), or Imperial Hegemony (Age IV + 1,200 Treasury)!',
+        spotlight: 'enemy_tc'
+      }
+    ];
+
+    const tutorialState = {
+      active: false,
+      step: 0
+    };
+
+    function renderTutorialCard() {
+      const card = document.getElementById('tutorial-card');
+      if (!tutorialState.active) {
+        card.classList.add('hidden');
+        resizeCanvas();
+        return;
+      }
+      card.classList.remove('hidden');
+      const s = TUTORIAL_STEPS[tutorialState.step];
+      document.getElementById('tut-step-badge').textContent = `Step ${tutorialState.step + 1} / ${TUTORIAL_STEPS.length}`;
+      document.getElementById('tut-title').textContent = s.title;
+      document.getElementById('tut-body').textContent = s.body;
+
+      const dotsEl = document.getElementById('tut-dots');
+      dotsEl.innerHTML = TUTORIAL_STEPS.map((_, idx) =>
+        `<span class="w-2 h-2 rounded-full transition ${idx === tutorialState.step ? 'bg-amber-400 scale-125' : 'bg-white/20'}"></span>`
+      ).join('');
+
+      document.getElementById('tut-prev-btn').disabled = tutorialState.step === 0;
+      document.getElementById('tut-prev-btn').classList.toggle('opacity-40', tutorialState.step === 0);
+      document.getElementById('tut-next-btn').textContent =
+        tutorialState.step === TUTORIAL_STEPS.length - 1 ? 'Finish ✓' : 'Next →';
+      resizeCanvas();
+    }
+
+    function startTutorial(force = false) {
+      if (force) Sound.select();
+      tutorialState.active = true;
+      tutorialState.step = 0;
+      renderTutorialCard();
+    }
+
+    function endTutorial() {
+      tutorialState.active = false;
+      renderTutorialCard();
+    }
+
+    function nextTutorialStep() {
+      Sound.select();
+      if (tutorialState.step < TUTORIAL_STEPS.length - 1) {
+        tutorialState.step += 1;
+        renderTutorialCard();
+      } else {
+        endTutorial();
+      }
+    }
+
+    function prevTutorialStep() {
+      Sound.select();
+      if (tutorialState.step > 0) {
+        tutorialState.step -= 1;
+        renderTutorialCard();
+      }
+    }
+
+    /* =========================================================================
+       14. HIGH-DPI 2D VECTOR RENDERING ENGINE
+       ========================================================================= */
+    function renderScene() {
+      ctx.save();
+      ctx.scale(view.dpr, view.dpr);
+
+      const envCfg = game ? ENVIRONMENTS[game.env] : ENVIRONMENTS.arabia;
+
+      // 1. Atmospheric Background Gradient
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, view.h);
+      bgGrad.addColorStop(0, envCfg.bgTop);
+      bgGrad.addColorStop(1, envCfg.bgBot);
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, view.w, view.h);
+
+      // Subtle Cartographic Grid
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.025)';
+      ctx.lineWidth = 1;
+      const gridStep = 48;
+      for (let gx = (view.cx % gridStep); gx < view.w; gx += gridStep) {
+        ctx.beginPath();
+        ctx.moveTo(gx, 0);
+        ctx.lineTo(gx, view.h);
+        ctx.stroke();
+      }
+      for (let gy = (view.cy % gridStep); gy < view.h; gy += gridStep) {
+        ctx.beginPath();
+        ctx.moveTo(0, gy);
+        ctx.lineTo(view.w, gy);
+        ctx.stroke();
+      }
+
+      if (!game) {
+        ctx.restore();
+        return;
+      }
+
+      // 2. Environment Terrain Details & Archipelago Island Rings
+      drawEnvironmentDecorations();
+
+      // 3. Territory Ambient Light Pools
+      for (const n of game.nodes) {
+        if (n.owner === 'neutral') continue;
+        const p = worldToScreen(n.x, n.y);
+        const glowR = 115 * view.scale;
+        const rad = ctx.createRadialGradient(p.x, p.y, 6, p.x, p.y, glowR);
+        if (n.owner === 'player') {
+          rad.addColorStop(0, 'rgba(56, 189, 248, 0.14)');
+          rad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        } else {
+          rad.addColorStop(0, 'rgba(244, 63, 94, 0.14)');
+          rad.addColorStop(1, 'rgba(244, 63, 94, 0)');
+        }
+        ctx.fillStyle = rad;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, glowR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 4. Curved Dotted Network Edges & Supply Pulses
+      drawCurvedEdges();
+
+      // 5. Drag-to-Connect Aiming Laser & Target Reticle
+      drawDragConnectionBeam();
+
+      // 6. Shockwaves
+      for (const sw of game.shockwaves) {
+        const p = worldToScreen(sw.x, sw.y);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, sw.r * view.scale, 0, Math.PI * 2);
+        ctx.strokeStyle = sw.color;
+        ctx.globalAlpha = Math.max(0, sw.alpha);
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 7. Modern Vector Nodes (with Age I->IV Evolution & Garrison Counts)
+      drawModernNodes();
+
+      // 8. Marching Unit Formations
+      drawMarchingSquads();
+
+      // 9. Defensive Tower Arrows & Resource Orbs
+      drawArrowsAndOrbs();
+
+      // 10. Particles & Floating Combat/Economy Text
+      for (const pt of game.particles) {
+        const p = worldToScreen(pt.x, pt.y);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, pt.r * view.scale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      for (const ft of game.floatingTexts) {
+        const p = worldToScreen(ft.x, ft.y);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, ft.life / (ft.maxLife * 0.5));
+        ctx.font = `800 ${Math.max(11, Math.round(13 * view.scale))}px "Plus Jakarta Sans", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#090d16';
+        ctx.fillText(ft.text, p.x + 1, p.y + 1);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, p.x, p.y);
+        ctx.restore();
+      }
+
+      // 11. Interactive Tutorial Canvas Spotlight & Animated Ghost Drag Pointer
+      drawTutorialOverlay();
+
+      // 12. Era Advancement Golden Atmospheric Flash
+      if (game.eraFlash > 0) {
+        ctx.save();
+        ctx.fillStyle = `rgba(250, 204, 21, ${game.eraFlash * 0.16})`;
+        ctx.fillRect(0, 0, view.w, view.h);
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    function drawEnvironmentDecorations() {
+      const env = game.env;
+      for (const d of game.decorations) {
+        const p = worldToScreen(d.x, d.y);
+        const r = d.r * view.scale;
+        ctx.save();
+        if (env === 'archipelago') {
+          const wave = Math.sin(totalTimeSec * 1.8 + d.phase) * 4;
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r + wave, 0.2, Math.PI - 0.2);
+          ctx.stroke();
+        } else if (env === 'blackforest') {
+          ctx.fillStyle = 'rgba(16, 185, 129, 0.045)';
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (env === 'goldrush') {
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.035)';
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y - r * 0.6);
+          ctx.lineTo(p.x + r * 0.6, p.y);
+          ctx.lineTo(p.x, p.y + r * 0.6);
+          ctx.lineTo(p.x - r * 0.6, p.y);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.04)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r * 1.3, 0.3, Math.PI * 0.85);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      if (env === 'archipelago') {
+        for (const n of game.nodes) {
+          const p = worldToScreen(n.x, n.y);
+          const islR = (NODE_TYPES[n.type].radius + 22) * view.scale;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, islR + 7, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(14, 165, 233, 0.14)';
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, islR, 0, Math.PI * 2);
+          ctx.fillStyle = '#292218';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(253, 224, 71, 0.22)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    function drawCurvedEdges() {
+      for (const [aId, bId] of game.edges) {
+        const a = game.nodes[aId];
+        const b = game.nodes[bId];
+        const ctrl = getEdgeControlPoint(a, b);
+
+        const pa = worldToScreen(a.x, a.y);
+        const pc = worldToScreen(ctrl.x, ctrl.y);
+        const pb = worldToScreen(b.x, b.y);
+
+        const bothPlayer = a.owner === 'player' && b.owner === 'player';
+        const bothEnemy = a.owner === 'enemy' && b.owner === 'enemy';
+        const isContested = (a.owner === 'player' && b.owner === 'enemy') || (a.owner === 'enemy' && b.owner === 'player');
+        const isReachableFromSel =
+          game.selectedId !== null &&
+          game.nodes[game.selectedId]?.owner === 'player' &&
+          (aId === game.selectedId || bId === game.selectedId);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(pa.x, pa.y);
+        ctx.quadraticCurveTo(pc.x, pc.y, pb.x, pb.y);
+
+        // Soft road underlay
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.65)';
+        ctx.lineWidth = 6 * view.scale;
+        ctx.stroke();
+
+        // Animated modern dotted line
+        ctx.setLineDash([6, 8]);
+        ctx.lineDashOffset = -totalTimeSec * (bothPlayer || bothEnemy ? 26 : 14);
+        ctx.lineWidth = isReachableFromSel ? 2.8 : 2.1;
+
+        if (bothPlayer) {
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)';
+        } else if (bothEnemy) {
+          ctx.strokeStyle = 'rgba(244, 63, 94, 0.65)';
+        } else if (isContested) {
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.78)';
+        } else if (isReachableFromSel) {
+          ctx.strokeStyle = 'rgba(125, 211, 252, 0.75)';
+        } else {
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+        }
+        ctx.stroke();
+
+        // Traveling energy dot along friendly supply links
+        if (bothPlayer || bothEnemy) {
+          const pulseT = (totalTimeSec * 0.45 + (aId + bId) * 0.17) % 1;
+          const pt = evalQuadBezier(pa, pc, pb, pulseT);
+          ctx.setLineDash([]);
+          ctx.fillStyle = bothPlayer ? '#7dd3fc' : '#fda4af';
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 2.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+    }
+
+    function drawDragConnectionBeam() {
+      if (game.draggingFromId === null) return;
+      const from = game.nodes[game.draggingFromId];
+      if (!from) return;
+
+      const pStart = worldToScreen(from.x, from.y);
+      const hoverNode = game.hoveredId !== null ? game.nodes[game.hoveredId] : null;
+      const validTarget = hoverNode && hoverNode.id !== from.id && areNodesConnected(from.id, hoverNode.id);
+
+      const pEnd = validTarget
+        ? worldToScreen(hoverNode.x, hoverNode.y)
+        : worldToScreen(game.dragPointerWorld.x, game.dragPointerWorld.y);
+
+      ctx.save();
+      // Glowing targeting beam
+      ctx.beginPath();
+      ctx.moveTo(pStart.x, pStart.y);
+      ctx.lineTo(pEnd.x, pEnd.y);
+      ctx.strokeStyle = validTarget ? '#38bdf8' : 'rgba(251, 191, 36, 0.75)';
+      ctx.lineWidth = validTarget ? 3.5 : 2.5;
+      ctx.setLineDash([8, 6]);
+      ctx.lineDashOffset = -totalTimeSec * 45;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Finger touch ring & dispatch count badge
+      const sendCount = Math.max(1, Math.floor(from.troops * game.sendRatio));
+      ctx.beginPath();
+      ctx.arc(pEnd.x, pEnd.y, validTarget ? getNodeVisualRadius(hoverNode) + 8 : 18, 0, Math.PI * 2);
+      ctx.strokeStyle = validTarget ? '#38bdf8' : '#fbbf24';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      const midX = (pStart.x + pEnd.x) * 0.5;
+      const midY = (pStart.y + pEnd.y) * 0.5 - 12;
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = validTarget ? '#38bdf8' : '#fbbf24';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(midX - 24, midY - 11, 48, 22, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '800 11px "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`⚔️ ${sendCount}`, midX, midY);
+
+      ctx.restore();
+    }
+
+    function drawModernNodes() {
+      const selNode = game.selectedId !== null ? game.nodes[game.selectedId] : null;
+
+      for (const n of game.nodes) {
+        const p = worldToScreen(n.x, n.y);
+        const r = getNodeVisualRadius(n);
+        const cfg = NODE_TYPES[n.type];
+        const isSelected = game.selectedId === n.id;
+        const isHovered = game.hoveredId === n.id;
+        const isReachable =
+          selNode &&
+          selNode.owner === 'player' &&
+          selNode.id !== n.id &&
+          areNodesConnected(selNode.id, n.id);
+
+        const nodeAge = n.owner === 'player' ? game.playerAge : (n.owner === 'enemy' ? game.enemyAge : 1);
+
+        const strokeMain = n.owner === 'player'
+          ? '#38bdf8'
+          : n.owner === 'enemy'
+            ? '#f43f5e'
+            : '#94a3b8';
+
+        const fillInner = n.owner === 'player'
+          ? '#0c2742'
+          : n.owner === 'enemy'
+            ? '#3b111d'
+            : '#1c222e';
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.scale(n.scale, n.scale);
+
+        // 1. Hover / Selection Glow
+        if (isHovered || isSelected) {
+          ctx.beginPath();
+          ctx.arc(0, 0, r + 13, 0, Math.PI * 2);
+          ctx.fillStyle = n.owner === 'player'
+            ? 'rgba(56, 189, 248, 0.16)'
+            : n.owner === 'enemy'
+              ? 'rgba(244, 63, 94, 0.16)'
+              : 'rgba(250, 204, 21, 0.14)';
+          ctx.fill();
+        }
+
+        // 2. Reachable Neighbor Dotted Target Halo
+        if (isReachable) {
+          ctx.save();
+          ctx.rotate(totalTimeSec * 0.7);
+          ctx.beginPath();
+          ctx.arc(0, 0, r + 8, 0, Math.PI * 2);
+          ctx.strokeStyle = n.owner === 'player' ? 'rgba(56, 189, 248, 0.65)' : 'rgba(251, 191, 36, 0.8)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 5]);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 3. Age I -> IV Architectural Evolution Rings
+        if (n.owner !== 'neutral' && nodeAge >= 2) {
+          const ageRingColor = nodeAge === 4
+            ? 'rgba(250, 204, 21, 0.85)'
+            : nodeAge === 3
+              ? 'rgba(226, 232, 240, 0.7)'
+              : 'rgba(217, 119, 6, 0.65)';
+          ctx.beginPath();
+          ctx.arc(0, 0, r + 4.5, 0, Math.PI * 2);
+          ctx.strokeStyle = ageRingColor;
+          ctx.lineWidth = nodeAge === 4 ? 2.2 : 1.5;
+          ctx.stroke();
+
+          if (n.type === 'towncenter' && nodeAge >= 3) {
+            // Rotating Royal Bastion / Imperial Sunbeams
+            ctx.save();
+            ctx.rotate(totalTimeSec * (nodeAge === 4 ? 0.35 : -0.2));
+            const spokes = nodeAge === 4 ? 8 : 4;
+            for (let s = 0; s < spokes; s++) {
+              const ang = (Math.PI * 2 * s) / spokes;
+              ctx.beginPath();
+              ctx.moveTo(Math.cos(ang) * (r + 5), Math.sin(ang) * (r + 5));
+              ctx.lineTo(Math.cos(ang) * (r + (nodeAge === 4 ? 12 : 9)), Math.sin(ang) * (r + (nodeAge === 4 ? 12 : 9)));
+              ctx.strokeStyle = nodeAge === 4 ? '#facc15' : '#cbd5e1';
+              ctx.lineWidth = 2;
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+        }
+
+        // 4. Garrison Capacity Radial Progress Arc
+        const maxCap = cfg.maxCap + (n.level - 1) * 15;
+        const fillPct = Math.min(1, n.troops / maxCap);
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 2, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        if (fillPct > 0) {
+          ctx.beginPath();
+          ctx.arc(0, 0, r + 2, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * fillPct);
+          ctx.strokeStyle = strokeMain;
+          ctx.lineWidth = 3.2;
+          ctx.stroke();
+        }
+
+        // 5. Core Node Circle
+        ctx.beginPath();
+        ctx.arc(0, 0, r - 1.5, 0, Math.PI * 2);
+        ctx.fillStyle = fillInner;
+        ctx.fill();
+        ctx.strokeStyle = isSelected ? '#fde047' : strokeMain;
+        ctx.lineWidth = isSelected ? 2.6 : 1.8;
+        ctx.stroke();
+
+        // 6. Active Defend Shield Dome
+        if (n.shieldTime > 0) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(0, 0, r + 6, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(52, 211, 153, 0.14)';
+          ctx.fill();
+          ctx.strokeStyle = '#34d399';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 4]);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 7. Node Icon & Garrison Number
+        let icon = cfg.icon;
+        if (n.type === 'towncenter' && n.owner !== 'neutral') {
+          icon = AGES[nodeAge].icon;
+        }
+        ctx.font = `${Math.round(r * 0.68)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(icon, 0, -r * 0.22);
+
+        ctx.font = `800 ${Math.max(11, Math.round(r * 0.44))}px "Plus Jakarta Sans", sans-serif`;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(Math.floor(n.troops), 0, r * 0.42);
+
+        // 8. Level Stars & Sacred Relic Badge
+        if (n.level > 1) {
+          ctx.font = '700 9px sans-serif';
+          ctx.fillStyle = '#fde047';
+          ctx.fillText('★'.repeat(n.level - 1), 0, -r - 7);
+        }
+        if (n.hasRelic) {
+          ctx.font = '13px sans-serif';
+          ctx.fillText('🏺', r * 0.78, -r * 0.78);
+        }
+
+        ctx.restore();
+      }
+    }
+
+    function drawMarchingSquads() {
+      for (const sq of game.squads) {
+        const a = game.nodes[sq.fromId];
+        const b = game.nodes[sq.toId];
+        const ctrl = getEdgeControlPoint(a, b);
+        const wPos = evalQuadBezier(a, ctrl, b, sq.progress);
+        const wNext = evalQuadBezier(a, ctrl, b, Math.min(1, sq.progress + 0.03));
+        const p = worldToScreen(wPos.x, wPos.y);
+        const pNext = worldToScreen(wNext.x, wNext.y);
+        const angle = Math.atan2(pNext.y - p.y, pNext.x - p.x);
+
+        const isPlayer = sq.owner === 'player';
+        const mainColor = isPlayer ? '#38bdf8' : '#f43f5e';
+        const trimColor = sq.age >= 4 ? '#facc15' : (sq.age === 3 ? '#e2e8f0' : mainColor);
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+
+        // Motion wake trail
+        ctx.save();
+        ctx.rotate(angle);
+        const wakeLen = (18 + sq.age * 5) * view.scale;
+        const grad = ctx.createLinearGradient(-wakeLen, 0, 8, 0);
+        grad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+        grad.addColorStop(1, isPlayer ? 'rgba(56, 189, 248, 0.35)' : 'rgba(244, 63, 94, 0.35)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(-wakeLen, -6);
+        ctx.lineTo(6, 0);
+        ctx.lineTo(-wakeLen, 6);
+        ctx.closePath();
+        ctx.fill();
+
+        // Formation chevrons scaled by Age
+        const unitCount = Math.min(5, 1 + sq.age);
+        for (let u = 0; u < unitCount; u++) {
+          const ox = -u * 5.5;
+          const oy = u === 0 ? 0 : (u % 2 === 1 ? -4.5 : 4.5);
+          ctx.fillStyle = mainColor;
+          ctx.strokeStyle = trimColor;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(ox + 6, oy);
+          ctx.lineTo(ox - 4, oy - 4);
+          ctx.lineTo(ox - 2, oy);
+          ctx.lineTo(ox - 4, oy + 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Crisp Troop Count Pill
+        ctx.fillStyle = '#090d16';
+        ctx.strokeStyle = trimColor;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.roundRect(-14, -22, 28, 15, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 10px "Plus Jakarta Sans", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(Math.ceil(sq.count), 0, -14.5);
+
+        ctx.restore();
+      }
+    }
+
+    function drawArrowsAndOrbs() {
+      // Defensive Tower Arrows
+      for (const ar of game.arrows) {
+        const p = worldToScreen(ar.x, ar.y);
+        ctx.save();
+        ctx.fillStyle = ar.owner === 'player' ? '#7dd3fc' : '#fda4af';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Flying Resource Orbs
+      for (const orb of game.resourceOrbs) {
+        const ease = 1 - Math.pow(1 - orb.t, 2);
+        const arcLift = Math.sin(orb.t * Math.PI) * 28;
+        const wx = orb.x + (orb.tx - orb.x) * ease;
+        const wy = orb.y + (orb.ty - orb.y) * ease - arcLift;
+        const p = worldToScreen(wx, wy);
+
+        ctx.save();
+        ctx.fillStyle = orb.color;
+        ctx.shadowColor = orb.color;
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function drawTutorialOverlay() {
+      if (!tutorialState.active || !game) return;
+      const stepCfg = TUTORIAL_STEPS[tutorialState.step];
+      if (!stepCfg) return;
+
+      if (stepCfg.spotlight === 'first_link') {
+        const pTC = game.nodes.find(n => n.owner === 'player' && n.type === 'towncenter');
+        if (!pTC) return;
+        const nbs = getNeighbors(pTC.id).map(id => game.nodes[id]).filter(Boolean);
+        const target = nbs.find(n => n.owner === 'neutral') || nbs[0];
+        if (!target) return;
+
+        const ctrl = getEdgeControlPoint(pTC, target);
+        const cycle = (totalTimeSec * 0.75) % 1;
+        const wGhost = evalQuadBezier(pTC, ctrl, target, cycle);
+        const pGhost = worldToScreen(wGhost.x, wGhost.y);
+        const pTarget = worldToScreen(target.x, target.y);
+
+        ctx.save();
+        // Pulsing ring around target node
+        ctx.beginPath();
+        ctx.arc(pTarget.x, pTarget.y, getNodeVisualRadius(target) + 10 + Math.sin(totalTimeSec * 5) * 3, 0, Math.PI * 2);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // Animated ghost finger pointer gliding along the path
+        ctx.beginPath();
+        ctx.arc(pGhost.x, pGhost.y, 13, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.25)';
+        ctx.fill();
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.font = '18px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('👆', pGhost.x + 4, pGhost.y + 8);
+        ctx.restore();
+
+      } else if (stepCfg.spotlight === 'relic') {
+        const relicNode = game.nodes.find(n => n.hasRelic);
+        if (!relicNode) return;
+        const p = worldToScreen(relicNode.x, relicNode.y);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, getNodeVisualRadius(relicNode) + 12 + Math.sin(totalTimeSec * 5) * 3, 0, Math.PI * 2);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.restore();
+
+      } else if (stepCfg.spotlight === 'enemy_tc') {
+        const eTC = game.nodes.find(n => n.owner === 'enemy' && n.type === 'towncenter');
+        if (!eTC) return;
+        const p = worldToScreen(eTC.x, eTC.y);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, getNodeVisualRadius(eTC) + 12 + Math.sin(totalTimeSec * 5) * 3, 0, Math.PI * 2);
+        ctx.strokeStyle = '#fb7185';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    /* =========================================================================
+       15. MAIN ANIMATION LOOP
+       ========================================================================= */
+    function animateLoop(now) {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+      lastFrameTime = now;
+      totalTimeSec += dt;
+
+      updateSimulation(dt);
+      renderScene();
+
+      requestAnimationFrame(animateLoop);
+    }
+
+    window.onload = function () {
+      resizeCanvas();
+      requestAnimationFrame(animateLoop);
+    };
+  </script>
+</body>
+</html>
